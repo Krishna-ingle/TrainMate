@@ -5,6 +5,7 @@ import type { RootState } from '../Redux/store';
 import colors from '../Assets/colors';
 import { getTrainsBetweenStations } from '../Services/getTrainData';
 import { TrainFrontIcon } from 'lucide-react-native';
+import { LogoutButton } from '../UIComponent/logoutBtn';
 
 const TrainCardView = ({ item }: { item: any }) => (
   <View style={{ backgroundColor: colors.white, padding: 12, marginBottom: 10, flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -50,7 +51,7 @@ export const TrainSuggestScreen = () => {
   return (
     <View style={{ flex: 1, backgroundColor: colors.background }}>
       {loading ? <Text style={{ padding: 12 }}>Loading...</Text> : null}
-
+      <LogoutButton/>
       <FlatList
         contentContainerStyle={{ padding: 12 }}
         data={trains}

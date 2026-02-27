@@ -1,50 +1,46 @@
 import { Alert } from "react-native";
+import ApiHelper from "../Services/ApiHelper"; 
+import { TokenStorage } from "../Services/TokenService";
 
-interface LoginData {
-    password: string;
-    email: string;
-}
+export const loginApi = async (loginData: any, navigation?: any): Promise<void> => {
+  try {
+    // 1. Prepare URL Encoded Body
+  const details: any = {
+  username: loginData.username,
+  password: loginData.password,
+};
 
+    const formBody = Object.keys(details)
+      .map(key => encodeURIComponent(key) + '=' + encodeURIComponent(details[key]))
+      .join('&');
 
-export const loginApi = async (LoginData: LoginData, navigation?: any): Promise<void> => {
-    const requestId = `admin_reg_${Date.now()}`;
-    
-    
-    try {
-        // // Show loading screen - ADD THIS LINE
-        // LoadingManager.showLoading(requestId, "Creating admin account...");
-        
-        const response = await fetch('https://trainmate-9y7c.onrender.com/login/email/', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(LoginData),
+    // 2. Execute Request
+    const response = await ApiHelper.post('/login', formBody, {
+      headers: { 
+        'Content-Type': 'application/x-www-form-urlencoded',
+        'Accept': 'application/json' 
+      },
+    });
+
+    const { status, access_token, refresh_token, data } = response.data;
+
+    if (status === true && access_token) {
+      await TokenStorage.saveTokens(access_token, refresh_token);
+      console.log("Login successful, tokens saved.");
+      console.log("User Data:", data);
+      if (navigation) {
+        navigation.reset({
+          index: 0,
+          routes: [{ name: "BottomTabs" }],
         });
-
-        const contentType = response.headers.get('content-type');
-        let data;
-        if (contentType && contentType.indexOf('application/json') !== -1) {
-            data = await response.json();
-        } else {
-            data = await response.text();
-        }                
-        
-        if (response.ok) {
-             Alert.alert("Login Successful", JSON.stringify(data));
-                        if (navigation) {
-                            navigation.navigate("HomeScreen");
-                        }
-                   
-            console.log("Login data:", data);
-        } else {
-            Alert.alert("Login Failed", data.message || "Please try again");
-        }
-    } catch (error) {
-        console.error("Error during login:", error);
-        Alert.alert("Login Error", "An error occurred. Please try again.");
-    } finally {
-        // Hide loading screen - ADD THIS LINE  
-        console.log("Login process finalized.");
+      }
+    } else {
+      Alert.alert("Login Failed", response.data?.comments || "Check credentials.");
     }
+
+  } catch (error: any) {
+    console.error("Login Error:", error.response?.data || error.message);
+    const serverMsg = error.response?.data?.detail?.[0]?.msg || "Invalid credentials or server error.";
+    Alert.alert("Authentication Error", serverMsg);
+  }
 };

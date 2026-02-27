@@ -11,366 +11,215 @@ import {
   Platform,
   Pressable,
   SafeAreaView,
+  StatusBar,
+  Alert,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import type { RootStackParamList } from '../Navigation/NavigationType';
-// redux
-import { useDispatch} from 'react-redux';
+import { useDispatch } from 'react-redux';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { setTravelInfo } from '../Redux/slices/travelInfoSlice';
-// Station data
-import stationsData from "../Assets/Data/stations.json"
+import stationsData from "../Assets/Data/stations.json";
 
-
-const dispatch = useDispatch();
-type Station = {
-  id: string;
-  name: string;
-  code: string;
-  lat: number | null;
-  lon: number | null;
-  display: string;
-  searchKey: string;
-}
-
-const stations: Station[] = stationsData.features.map((f:any) => {
+const stations = stationsData.features.map((f: any) => {
   const props = f.properties || {};
   const coords = f.geometry?.coordinates || [];
-  const lon = typeof coords[0] === 'number' ? coords[0] : null;
-  const lat = typeof coords[1] === 'number' ? coords[1] : null;
-  
-  const name = props.name || '';
-  const code = props.code || '';
-
   return {
-    id: code || name,
-    name,
-    code,
-    lat,
-    lon,
-    display: code ? `${name} (${code})` : name,
-    searchKey: `${name} ${code}`.toLowerCase(),
+    id: props.code || props.name,
+    name: props.name || '',
+    code: props.code || '',
+    lat: coords[1] || null,
+    lon: coords[0] || null,
+    display: props.code ? `${props.name} (${props.code})` : props.name,
+    searchKey: `${props.name} ${props.code}`.toLowerCase(),
   };
 });
 
-
-type TravelInfoNavProp = NativeStackNavigationProp<
-  RootStackParamList,
-  'TravelInfoScreen'
->;
-
-const colors = {
-  background: '#FFF9F3',
-  cardBackground: '#FFFFFF',
-  primary: '#FF8A3D',      // main orange
-  primaryDark: '#E06E21',
-  accent: '#FFA95E',
-  textDark: '#1F1300',
-  textMuted: '#8A7A6A',
-  border: '#F1E0D0',
-};
-
 export const TravelInfoScreen: React.FC = () => {
-  
   const navigation = useNavigation() as any;
+  const dispatch = useDispatch();
 
   const [sourceStation, setSourceStation] = useState('');
   const [destinationStation, setDestinationStation] = useState('');
+  const [sourceSuggestions, setSourceSuggestions] = useState<any[]>([]);
+  const [destinationSuggestions, setDestinationSuggestions] = useState<any[]>([]);
+  const [selectedSourceStation, setSelectedSourceStation] = useState<any | null>(null);
+  const [selectedDestinationStation, setSelectedDestinationStation] = useState<any | null>(null);
 
-  const [sourceSuggestions, setSourceSuggestions] = useState<Station[]>([]);
-  const [destinationSuggestions, setDestinationSuggestions] = useState<Station[]>([]);
-
-  const [selectedSourceStation, setSelectedSourceStation] = useState<Station | null>(null);
-  const [selectedDestinationStation, setSelectedDestinationStation] = useState<Station | null>(null);
-
-
-
-  const [sourceTime, setSourceTime] = useState('');
-  const [destinationTime, setDestinationTime] = useState('');
-  const [profession, setProfession] = useState<'student' | 'employee' |'other'| null>(
-    null,
-  );
+  const [profession, setProfession] = useState<'student' | 'employee' | 'other' | null>(null);
+  const [customProfession, setCustomProfession] = useState('');
   const [workLocation, setWorkLocation] = useState('');
 
-const handleSourceChange = (text: string) => {
-    setSourceStation(text);
-    setSelectedSourceStation(null);
+  const [showPicker, setShowPicker] = useState<'source' | 'destination' | null>(null);
+  const [sourceTimeDate, setSourceTimeDate] = useState(new Date());
+  const [destTimeDate, setDestTimeDate] = useState(new Date());
+  const [sourceTimeStr, setSourceTimeStr] = useState(''); 
+  const [destTimeStr, setDestTimeStr] = useState('');  
 
-    const query = text.trim().toLocaleLowerCase();
-    if(!query){
-      setSourceSuggestions([]);
-      return;
-    }
-    const matches = stations.filter(s  => 
-      s.searchKey.includes(query))
-      .slice(0, 15);
-      setSourceSuggestions(matches);
-};
+  const formatTime = (date: Date) => {
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+  };
 
-const handleDestinationChange = (text: string) => {
-  setDestinationStation(text);
-  setSelectedDestinationStation(null);
+  const handleSelectSource = (station: any) => {
+    setSourceStation(station.display);
+    setSelectedSourceStation(station);
+    setSourceSuggestions([]);
+    Keyboard.dismiss();
+  };
 
-  const query = text.trim().toLowerCase();
-  if (!query) {
+  const handleSelectDestination = (station: any) => {
+    setDestinationStation(station.display);
+    setSelectedDestinationStation(station);
     setDestinationSuggestions([]);
-    return;
-  }
+    Keyboard.dismiss();
+  };
 
-  const matches = stations
-    .filter(s => s.searchKey.includes(query))
-    .slice(0, 15);
+  const onTimeChange = (event: any, selectedDate?: Date) => {
+    const currentDate = selectedDate || (showPicker === 'source' ? sourceTimeDate : destTimeDate);
+    if (Platform.OS === 'android') setShowPicker(null);
 
-  setDestinationSuggestions(matches);
-};
-
-
-const handleSelectSource = (station: Station) => {
-  setSourceStation(station.display);
-  setSelectedSourceStation(station);
-  setSourceSuggestions([]);
-};
-
-const handleSelectDestination = (station: Station) => {
-  setDestinationStation(station.display);
-  setSelectedDestinationStation(station);
-  setDestinationSuggestions([]);
-};
-
-
-
-
+    if (showPicker === 'source') {
+      setSourceTimeDate(currentDate);
+      setSourceTimeStr(formatTime(currentDate));
+    } else if (showPicker === 'destination') {
+      setDestTimeDate(currentDate);
+      setDestTimeStr(formatTime(currentDate));
+    }
+  };
 
   const handleSave = () => {
-  console.log({
-    sourceStation: selectedSourceStation?.name,
-    sourceCode: selectedSourceStation?.code,
-    sourceLat: selectedSourceStation?.lat,
-    sourceLon: selectedSourceStation?.lon,
-    destinationStation: selectedDestinationStation?.name,
-    destinationCode: selectedDestinationStation?.code,
-    destinationLat: selectedDestinationStation?.lat,
-    destinationLon: selectedDestinationStation?.lon,
-    sourceTime,
-    destinationTime,
-    profession,
-    workLocation,
-  });
+    if (!selectedSourceStation || !selectedDestinationStation) {
+      Alert.alert("Missing Info", "Please select both stations.");
+      return;
+    }
+    const finalProfession = profession === 'other' ? customProfession : profession;
 
-  dispatch(setTravelInfo({
-    soureceStation: selectedSourceStation?.name || null,
-    soureceCode: selectedSourceStation?.code || null,
-    sourceLat: selectedSourceStation?.lat || null,
-    soureceLon: selectedSourceStation?.lon|| null,
+    // Matching the Redux State Typos exactly to fix the Error
+    dispatch(setTravelInfo({
+      soureceStation: selectedSourceStation?.name || null,
+      soureceCode: selectedSourceStation?.code || null,
+      sourceLat: selectedSourceStation?.lat || null,
+      soureceLon: selectedSourceStation?.lon || null,
+      destinationStation: selectedDestinationStation?.name || null,
+      destinationCode: selectedDestinationStation?.code || null,
+      destinationLat: selectedDestinationStation?.lat || null,
+      destinationLon: selectedDestinationStation?.lon || null,
+      sourceTime: sourceTimeStr || null,
+      destinationTime: destTimeStr || null,
+      profession: finalProfession || null,
+      workLocation: workLocation || null,
+    }));
 
-    destinationStation: selectedDestinationStation?.name || null,
-    destinationCode: selectedDestinationStation?.code || null,
-    destinationLat: selectedDestinationStation?.lat || null,
-    destinationLon: selectedDestinationStation?.lon || null,
-
-    sourceTime: sourceTime || null,
-    destinationTime: destinationTime || null,
-    profession: profession || null,
-    workLocation: workLocation || null,
-  }))
-  
-  navigation.navigate('MainTabs');
-};
-
+    navigation.navigate('MainTabs');
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
+      <StatusBar barStyle="dark-content" />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-          <ScrollView
-            contentContainerStyle={styles.container}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            {/* Header */}
+          <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+            
             <View style={styles.header}>
-              <Text style={styles.title}>Daily Travel Info</Text>
-              <Text style={styles.subtitle}>
-                Help traiMate understand your regular commute so it can show
-                accurate co‑traveller details.
-              </Text>
+              <Text style={styles.title}>Travel Details</Text>
+              <View style={styles.orangeBar} />
+              <Text style={styles.subtitle}>Let's set your daily commuting schedule.</Text>
             </View>
 
-            {/* Route card */}
-            <View style={styles.card}>
-              <Text style={styles.sectionLabel}>Route details</Text>
-
-              {/* Source */}
-              <View style={styles.row}>
-                {/* Source */}
-                <View style={styles.column}>
-  <Text style={styles.inputLabel}>Source station</Text>
-  <TextInput
-    style={styles.input}
-    placeholder="e.g. Pune Junction"
-    placeholderTextColor={colors.textMuted}
-    value={sourceStation}
-    onChangeText={handleSourceChange}
-  />
-
-  {sourceSuggestions.length > 0 && (
-    <View style={styles.suggestionContainer}>
-      <ScrollView keyboardShouldPersistTaps="handled">
-        {sourceSuggestions.map(station => (
-          <Pressable
-            key={station.id}
-            onPress={() => handleSelectSource(station)}
-            style={styles.suggestionItem}
-          >
-            <Text style={styles.suggestionText}>{station.display}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-    </View>
-  )}
-                </View>
-
-                <View style={styles.column}>
-                  <Text style={styles.inputLabel}>Departure time</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="HH:MM"
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType="numeric"
-                    value={sourceTime}
-                    onChangeText={setSourceTime}
-                  />
-                </View>
+            <View style={styles.section}>
+              <Text style={styles.sectionLabel}>Route</Text>
+              
+              <View style={styles.inputWrapper}>
+                <Text style={styles.fieldLabel}>From</Text>
+                <TextInput
+                  style={styles.minimalInput}
+                  placeholder="Starting Station"
+                  value={sourceStation}
+                  onChangeText={(text) => {
+                    setSourceStation(text);
+                    const matches = stations.filter(s => s.searchKey.includes(text.toLowerCase())).slice(0, 5);
+                    setSourceSuggestions(text ? matches : []);
+                  }}
+                />
+                {sourceSuggestions.map(s => (
+                  <Pressable key={s.id} onPress={() => handleSelectSource(s)} style={styles.suggestionItem}>
+                    <Text style={styles.suggestionText}>{s.display}</Text>
+                  </Pressable>
+                ))}
               </View>
 
-              {/* Destination */}
+              <View style={styles.inputWrapper}>
+                <Text style={styles.fieldLabel}>To</Text>
+                <TextInput 
+                  style={styles.minimalInput} 
+                  placeholder="Destination Station" 
+                  value={destinationStation} 
+                  onChangeText={(text) => {
+                    setDestinationStation(text);
+                    const matches = stations.filter(s => s.searchKey.includes(text.toLowerCase())).slice(0, 5);
+                    setDestinationSuggestions(text ? matches : []);
+                  }}
+                />
+                {destinationSuggestions.map(s => (
+                  <Pressable key={s.id} onPress={() => handleSelectDestination(s)} style={styles.suggestionItem}>
+                    <Text style={styles.suggestionText}>{s.display}</Text>
+                  </Pressable>
+                ))}
+              </View>
+
               <View style={styles.row}>
-                <View style={styles.column}>
-  <Text style={styles.inputLabel}>Destination station</Text>
-  <TextInput
-    style={styles.input}
-    placeholder="e.g. Mumbai CSMT"
-    placeholderTextColor={colors.textMuted}
-    value={destinationStation}
-    onChangeText={handleDestinationChange}
-  />
+                <Pressable style={styles.timePickerBtn} onPress={() => setShowPicker('source')}>
+                  <Text style={styles.fieldLabel}>Departure</Text>
+                  <Text style={[styles.timeText, !sourceTimeStr && {color: '#999'}]}>
+                    {sourceTimeStr || "Select Time"}
+                  </Text>
+                </Pressable>
 
-  {destinationSuggestions.length > 0 && (
-    <View style={styles.suggestionContainer}>
-      <ScrollView keyboardShouldPersistTaps="handled">
-        {destinationSuggestions.map(station => (
-          <Pressable
-            key={station.id}
-            onPress={() => handleSelectDestination(station)}
-            style={styles.suggestionItem}
-          >
-            <Text style={styles.suggestionText}>{station.display}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-    </View>
-  )}
-                </View>
+                <View style={{ width: 20 }} />
 
-                <View style={styles.column}>
-                  <Text style={styles.inputLabel}>Arrival time</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder="HH:MM"
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType="numeric"
-                    value={destinationTime}
-                    onChangeText={setDestinationTime}
-                  />
-                </View>
+                <Pressable style={styles.timePickerBtn} onPress={() => setShowPicker('destination')}>
+                  <Text style={styles.fieldLabel}>Arrival</Text>
+                  <Text style={[styles.timeText, !destTimeStr && {color: '#999'}]}>
+                    {destTimeStr || "Select Time"}
+                  </Text>
+                </Pressable>
               </View>
             </View>
 
-            {/* Profession card */}
-            <View style={styles.card}>
-              <Text style={styles.sectionLabel}>Who do we commute for?</Text>
-              <Text style={styles.helperText}>
-                Choose your current role so traiMate can personalise suggestions.
-              </Text>
-
-              <View style={styles.professionRow}>
-                <Pressable
-                  onPress={() => setProfession('student')}
-                  style={[
-                    styles.chip,
-                    profession === 'student' && styles.chipSelected,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      profession === 'student' && styles.chipTextSelected,
-                    ]}
-                  >
-                    Student
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => setProfession('employee')}
-                  style={[
-                    styles.chip,
-                    profession === 'employee' && styles.chipSelected,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      profession === 'employee' && styles.chipTextSelected,
-                    ]}
-                  >
-                    Employee
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => setProfession('employee')}
-                  style={[
-                    styles.chip,
-                    profession === 'other' && styles.chipSelected,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      profession === 'other' && styles.chipTextSelected,
-                    ]}
-                  >
-                    Other
-                  </Text>
-                </Pressable>
+            <View style={styles.section}>
+              <Text style={styles.sectionLabel}>Personal Info</Text>
+              <View style={styles.segmentedControl}>
+                {['student', 'employee', 'other'].map((item) => (
+                  <Pressable key={item} onPress={() => setProfession(item as any)} style={[styles.segmentItem, profession === item && styles.segmentActive]}>
+                    <Text style={[styles.segmentText, profession === item && styles.segmentTextActive]}>{item.charAt(0).toUpperCase() + item.slice(1)}</Text>
+                  </Pressable>
+                ))}
               </View>
 
-              <Text style={[styles.inputLabel, { marginTop: 16 }]}>
-                Office / college location
-              </Text>
-              <TextInput
-                style={[styles.input, styles.multilineInput]}
-                placeholder="e.g. Infosys Phase 2, Hinjewadi / Modern College, Shivajinagar"
-                placeholderTextColor={colors.textMuted}
-                value={workLocation}
-                onChangeText={setWorkLocation}
-                multiline
+              {profession === 'other' && (
+                <View style={[styles.inputWrapper, { marginTop: 20 }]}>
+                  <Text style={styles.fieldLabel}>Specify Profession</Text>
+                  <TextInput style={styles.minimalInput} placeholder="Architect, Doctor, etc." value={customProfession} onChangeText={setCustomProfession} autoFocus/>
+                </View>
+              )}
+
+              <View style={[styles.inputWrapper, { marginTop: 20 }]}>
+                <Text style={styles.fieldLabel}>Office / College Name</Text>
+                <TextInput style={styles.minimalInput} placeholder="Location Name" value={workLocation} onChangeText={setWorkLocation}/>
+              </View>
+            </View>
+
+            {showPicker && (
+              <DateTimePicker
+                value={showPicker === 'source' ? sourceTimeDate : destTimeDate}
+                mode="time"
+                is24Hour={false}
+                display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                onChange={onTimeChange}
               />
-            </View>
+            )}
 
-            {/* CTA button */}
-            <Pressable
-              onPress={handleSave}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && styles.primaryButtonPressed,
-              ]}
-            >
-              <Text style={styles.primaryButtonText}>Save & Continue</Text>
+            <Pressable onPress={handleSave} style={styles.primaryButton}>
+              <Text style={styles.primaryButtonText}>Save and Continue</Text>
             </Pressable>
           </ScrollView>
         </TouchableWithoutFeedback>
@@ -380,151 +229,29 @@ const handleSelectDestination = (station: Station) => {
 };
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  container: {
-    paddingHorizontal: 20,
-    paddingBottom: 32,
-  },
-  header: {
-    marginTop: 8,
-    marginBottom: 16,
-  },
-  title: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: colors.textDark,
-  },
-  subtitle: {
-    marginTop: 6,
-    fontSize: 14,
-    color: colors.textMuted,
-  },
-  card: {
-    backgroundColor: colors.cardBackground,
-    borderRadius: 16,
-    padding: 16,
-    marginTop: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    shadowColor: '#000',
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
-  },
-  sectionLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.textDark,
-    marginBottom: 8,
-  },
-  helperText: {
-    fontSize: 13,
-    color: colors.textMuted,
-    marginBottom: 12,
-  },
-  row: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 8,
-  },
-  column: {
-    flex: 1,
-  },
-  inputLabel: {
-    fontSize: 13,
-    fontWeight: '500',
-    color: colors.textMuted,
-    marginBottom: 4,
-  },
-  input: {
-    height: 44,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 12,
-    fontSize: 15,
-    color: colors.textDark,
-    backgroundColor: '#FFFFFF',
-  },
-  multilineInput: {
-    height: 70,
-    textAlignVertical: 'top',
-  },
-  professionRow: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 8,
-  },
-  chip: {
-    flex: 1,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingVertical: 10,
-    alignItems: 'center',
-    backgroundColor: '#FFF',
-  },
-  chipSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primaryDark,
-  },
-  chipText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: colors.textMuted,
-  },
-  chipTextSelected: {
-    color: '#FFFFFF',
-  },
-  primaryButton: {
-    marginTop: 24,
-    marginBottom: 8,
-    height: 50,
-    borderRadius: 999,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primary,
-    shadowColor: colors.primaryDark,
-    shadowOpacity: 0.4,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  primaryButtonPressed: {
-    backgroundColor: colors.primaryDark,
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  suggestionContainer: {
-  marginTop: 4,
-  borderRadius: 8,
-  borderWidth: 1,
-  borderColor: colors.border,
-  backgroundColor: '#FFF',
-  maxHeight: 160,
-  overflow: 'hidden',
-},
-suggestionItem: {
-  paddingHorizontal: 12,
-  paddingVertical: 8,
-  borderBottomWidth: 1,
-  borderBottomColor: colors.border,
-},
-suggestionText: {
-  fontSize: 14,
-  color: colors.textDark,
-},
-
+  safeArea: { flex: 1, backgroundColor: '#FFFFFF' },
+  container: { paddingHorizontal: 25, paddingTop: 30, paddingBottom: 40 },
+  header: { marginBottom: 30 },
+  title: { fontSize: 28, fontWeight: '700', color: '#000' },
+  orangeBar: { width: 40, height: 4, backgroundColor: '#FF8C00', marginTop: 8, borderRadius: 2 },
+  subtitle: { fontSize: 15, color: '#666', marginTop: 12 },
+  section: { marginBottom: 30 },
+  sectionLabel: { fontSize: 12, fontWeight: '700', color: '#000', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 20 },
+  fieldLabel: { fontSize: 11, fontWeight: '700', color: '#AAA', textTransform: 'uppercase', marginBottom: 4 },
+  inputWrapper: { marginBottom: 20 },
+  minimalInput: { fontSize: 16, color: '#000', borderBottomWidth: 1, borderBottomColor: '#EEE', paddingVertical: 10, fontWeight: '500' },
+  row: { flexDirection: 'row', justifyContent: 'space-between' },
+  timePickerBtn: { flex: 1, borderBottomWidth: 1, borderBottomColor: '#EEE', paddingVertical: 10 },
+  timeText: { fontSize: 16, fontWeight: '600', color: '#000' },
+  segmentedControl: { flexDirection: 'row', backgroundColor: '#F3F3F3', padding: 4, borderRadius: 12 },
+  segmentItem: { flex: 1, paddingVertical: 12, alignItems: 'center', borderRadius: 10 },
+  segmentActive: { backgroundColor: '#FFFFFF', elevation: 3, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
+  segmentText: { fontSize: 14, color: '#666', fontWeight: '500' },
+  segmentTextActive: { color: '#000', fontWeight: '700' },
+  suggestionItem: { padding: 15, borderBottomWidth: 1, borderBottomColor: '#F5F5F5' },
+  suggestionText: { fontSize: 14, color: '#333' },
+  primaryButton: { backgroundColor: '#000', paddingVertical: 18, borderRadius: 12, alignItems: 'center', marginTop: 30 },
+  primaryButtonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
 });
 
 export default TravelInfoScreen;

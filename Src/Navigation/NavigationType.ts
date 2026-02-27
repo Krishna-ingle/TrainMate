@@ -4,7 +4,7 @@ export type RootStackParamList = {
     LoginScreen: undefined;
     RegistrationScreen: undefined;
     TravelInfoScreen: undefined;
-    MainTabs: undefined;
+    BottomTabs: undefined;
 };
 
 export type BottomTabParamList = {

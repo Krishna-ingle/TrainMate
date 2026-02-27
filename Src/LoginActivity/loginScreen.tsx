@@ -9,24 +9,22 @@ import {
   ScrollView,
   Alert,
   Dimensions,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { loginApi } from './loginApi';
 import { loginWithMobileApi } from './loginWithMobileApi';
-
-
 const { width, height } = Dimensions.get('window');
 
-// Same color scheme
 const colors = {
-  primary: '#448CD7',
-  secondary: '#83B4E3',
-  dark: '#34546F',
-  accent: '#26374E',
-  light: '#A0B4CA',
+  primary: '#000000', // Uber Black
+  accent: '#FF8C00',  // Uber/Ola Blue
+  textMain: '#1F1F1F',
+  textSecondary: '#6B6B6B',
+  border: '#EEEEEE',
   white: '#FFFFFF',
-  lightGray: '#F5F7FA',
-  error: '#FF6B6B',
+  error: '#E11900',
 };
 
 export default function LoginScreen() {
@@ -34,332 +32,206 @@ export default function LoginScreen() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   
-  const LoginData= {
-  password: password,
-  email: username
-  }
-  const LoginDataWithMo = {
-    password: password,
-    mob_no: username
-  }
-  const handleLogin = async () => {
-    if (!username.trim() || !password.trim()) {
-      Alert.alert('Error', 'Please enter both username and password');
-      return;
-    }
-    
-    try{
-      console.log("LoginData:",LoginData);
-      if(emailRegex.test(username)){
-        console.log("Logging in with email");
-        await loginApi(LoginData, navigation);
-      }else{
-        console.log("Logging in with mobile number");
-        await loginWithMobileApi(LoginDataWithMo, navigation);
-      }
-    }catch(error){
-      console.error("Login error:", error);
-      Alert.alert("Login Error", "An error occurred. Please try again.");
-    }
-    // setIsLoading(true);
-    
-    // setTimeout(() => {
-    //   setIsLoading(false);
-    //   navigation.reset({
-    //     index: 0,
-    //     routes: [{ name: 'MainApp' }],
-    //   });
-    // }, 1500);
-  };
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  const handleForgotPassword = () => {
-    Alert.alert('Forgot Password', 'Password reset feature coming soon!');
-  };
+const handleLogin = async () => {
+  if (!username.trim() || !password.trim()) {
+    Alert.alert('Required', 'Please enter your credentials');
+    return;
+  }
 
-  const handleSignUp = () => {
-    navigation.navigate("RegistrationScreen");
-  };
+  setIsLoading(true);
+  try {
+    const payload = {
+      username: username.trim(),
+      password: password.trim(),
+    };
+
+    await loginApi(payload, navigation);
+  } catch (error) {
+    console.log("Component login error");
+  } finally {
+    setIsLoading(false);
+  } 
+};
 
   return (
-    <>
-      <StatusBar backgroundColor={colors.primary} barStyle="light-content" />
-      <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
-        
-        {/* Header Section with Better Logo */}
-        <View style={styles.header}>
-          
-          {/* Improved Train Logo */}
-          <View style={styles.logoContainer}>
-            <View style={styles.trainIcon}>
-              {/* Train Body */}
-              <View style={styles.mainBody}>
-                <View style={styles.window1} />
-                <View style={styles.window2} />
-                <View style={styles.door} />
-              </View>
-              
-              {/* Train Wheels */}
-              <View style={styles.wheelContainer}>
-                <View style={styles.wheel} />
-                <View style={styles.wheel} />
-                <View style={styles.wheel} />
-              </View>
-              
-              {/* Train Front */}
-              <View style={styles.trainFront} />
-            </View>
-          </View>
-          
-          <Text style={styles.title}>Welcome Back!</Text>
-          <Text style={styles.subtitle}>Sign in to continue your journey</Text>
+    <KeyboardAvoidingView 
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      style={styles.container}
+    >
+      <StatusBar barStyle="dark-content" backgroundColor={colors.white} />
+      
+      <ScrollView 
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Top Branding Section */}
+        <View style={styles.headerSection}>
+          <Text style={styles.brandLogo}>TrainMate</Text>
+          <View style={styles.orangeBar} />
+          <Text style={styles.welcomeTitle}>Move with safety</Text>
+          <Text style={styles.welcomeSubtitle}>Enter your details to ride or track.</Text>
         </View>
 
-        {/* Login Form */}
-        <View style={styles.formContainer}>
-          
-          {/* Username Input */}
-          <View style={styles.inputContainer}>
-            <Text style={styles.inputLabel}>Username</Text>
+        {/* Input Section */}
+        <View style={styles.formSection}>
+          <View style={styles.inputWrapper}>
+            <Text style={styles.label}>Email or Mobile Number</Text>
             <TextInput
-              style={styles.textInput}
-              placeholder="Enter Email or Mobile Number"
-              placeholderTextColor={colors.light}
+              style={styles.input}
+              placeholder="name@email.com"
+              placeholderTextColor="#AFAFAF"
               value={username}
               onChangeText={setUsername}
               autoCapitalize="none"
-              autoCorrect={false}
             />
           </View>
 
-          {/* Password Input */}
-          <View style={styles.inputContainer}>
-            <Text style={styles.inputLabel}>Password</Text>
+          <View style={styles.inputWrapper}>
+            <Text style={styles.label}>Password</Text>
             <TextInput
-              style={styles.textInput}
-              placeholder="Enter your password"
-              placeholderTextColor={colors.light}
+              style={styles.input}
+              placeholder="enter password"
+              placeholderTextColor="#AFAFAF"
               value={password}
               onChangeText={setPassword}
-              secureTextEntry={true}
-              autoCapitalize="none"
-              autoCorrect={false}
+              secureTextEntry
             />
           </View>
 
-          {/* Forgot Password */}
-          <TouchableOpacity onPress={handleForgotPassword} style={styles.forgotContainer}>
-            <Text style={styles.forgotText}>Forgot Password?</Text>
+          <TouchableOpacity 
+            onPress={() => Alert.alert('Coming Soon')}
+            style={styles.forgotBtn}
+          >
+            <Text style={styles.forgotText}>Forgot password?</Text>
           </TouchableOpacity>
+        </View>
 
-          {/* Login Button */}
+        {/* Footer Action Section */}
+        <View style={styles.footer}>
           <TouchableOpacity
-            style={[styles.loginButton, isLoading && styles.loginButtonDisabled]}
+            style={[styles.mainButton, isLoading && styles.disabledButton]}
             onPress={handleLogin}
             disabled={isLoading}
           >
-            <Text style={styles.loginButtonText}>
-              {isLoading ? 'Signing In...' : 'Sign In'}
+            <Text style={styles.buttonText}>
+              {isLoading ? 'Processing...' : 'Login'}
             </Text>
           </TouchableOpacity>
 
-          {/* Sign Up Section */}
-          <View style={styles.signupContainer}>
-            <Text style={styles.signupText}>Don't have an account? </Text>
-            <TouchableOpacity onPress={handleSignUp}>
-              <Text style={styles.signupLink}>Sign Up</Text>
+          <View style={styles.signupRow}>
+            <Text style={styles.noAccountText}>New to TrainMate? </Text>
+            <TouchableOpacity onPress={() => navigation.navigate("RegistrationScreen")}>
+              <Text style={styles.signupLink}>Create account</Text>
             </TouchableOpacity>
           </View>
         </View>
       </ScrollView>
-    </>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
+  
+  orangeBar: { width: 40, height: 4, backgroundColor: '#FF8C00', marginTop: 4, borderRadius: 2, marginBottom: 16 },
   container: {
     flex: 1,
     backgroundColor: colors.white,
   },
-  
-  header: {
-    alignItems: 'center',
-    paddingTop: 60,
-    paddingBottom: 40,
-    paddingHorizontal: 30,
-  },
-  
-  logoContainer: {
-    marginBottom: 30,
-  },
-  
-  trainIcon: {
-    width: 100,
-    height: 60,
-    position: 'relative',
-    alignItems: 'center',
-  },
-  
-  mainBody: {
-    width: 80,
-    height: 35,
-    backgroundColor: colors.primary,
-    borderRadius: 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingHorizontal: 8,
-    shadowColor: colors.dark,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 10,
-    zIndex: 2,
-  },
-  
-  window1: {
-    width: 12,
-    height: 12,
-    backgroundColor: colors.white,
-    borderRadius: 2,
-  },
-  
-  window2: {
-    width: 12,
-    height: 12,
-    backgroundColor: colors.white,
-    borderRadius: 2,
-  },
-  
-  door: {
-    width: 8,
-    height: 20,
-    backgroundColor: colors.secondary,
-    borderRadius: 2,
-  },
-  
-  trainFront: {
-    position: 'absolute',
-    left: -8,
-    top: 5,
-    width: 20,
-    height: 25,
-    backgroundColor: colors.accent,
-    borderTopLeftRadius: 15,
-    borderBottomLeftRadius: 15,
-    zIndex: 1,
-  },
-  
-  wheelContainer: {
-    flexDirection: 'row',
+  scrollContent: {
+    flexGrow: 1,
+    paddingHorizontal: 24,
     justifyContent: 'space-between',
-    width: 70,
-    marginTop: -8,
-    zIndex: 3,
-  },
-  
-  wheel: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    backgroundColor: colors.dark,
-    borderWidth: 2,
-    borderColor: colors.white,
-  },
-  
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: colors.primary,
-    marginBottom: 8,
-    textAlign: 'center',
-  },
-  
-  subtitle: {
-    fontSize: 16,
-    color: colors.light,
-    textAlign: 'center',
-  },
-  
-  formContainer: {
-    paddingHorizontal: 30,
     paddingBottom: 40,
   },
-  
-  inputContainer: {
-    marginBottom: 20,
+  headerSection: {
+    marginTop: height * 0.08,
+    marginBottom: 40,
   },
-  
-  inputLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.dark,
+  brandLogo: {
+    fontSize: 24,
+    fontWeight: '900',
+    color: colors.primary,
+    letterSpacing: -1,
+  },
+  welcomeTitle: {
+    fontSize: 28,
+    fontWeight: '500',
+    color: colors.textMain,
     marginBottom: 8,
   },
-  
-  textInput: {
-    height: 50,
-    borderWidth: 1.5,
-    borderColor: colors.lightGray,
-    borderRadius: 12,
+  welcomeSubtitle: {
+    fontSize: 16,
+    color: colors.textSecondary,
+  },
+  formSection: {
+    flex: 1,
+  },
+  inputWrapper: {
+    marginBottom: 24,
+  },
+  label: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textMain,
+    marginBottom: 8,
+  },
+  input: {
+    height: 54,
+    backgroundColor: '#F3F3F3',
+    borderRadius: 8,
     paddingHorizontal: 16,
     fontSize: 16,
-    color: colors.dark,
-    backgroundColor: colors.white,
+    color: colors.textMain,
+    borderWidth: 1,
+    borderColor: '#F3F3F3',
   },
-  
-  forgotContainer: {
-    alignSelf: 'flex-end',
-    marginBottom: 30,
+  forgotBtn: {
+    marginTop: -8,
   },
-  
   forgotText: {
-    fontSize: 14,
-    color: colors.primary,
+    color: colors.accent,
     fontWeight: '500',
+    fontSize: 14,
   },
-  
-  loginButton: {
-    height: 50,
+  footer: {
+    marginTop: 20,
+  },
+  mainButton: {
+    height: 56,
     backgroundColor: colors.primary,
-    borderRadius: 12,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 30,
-    shadowColor: colors.primary,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 8,
+    flexDirection: 'row',
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  
-  loginButtonDisabled: {
-    backgroundColor: colors.light,
-    shadowOpacity: 0,
-    elevation: 0,
+  disabledButton: {
+    backgroundColor: '#CCCCCC',
   },
-  
-  loginButtonText: {
-    fontSize: 18,
-    fontWeight: 'bold',
+  buttonText: {
     color: colors.white,
+    fontSize: 18,
+    fontWeight: '600',
   },
-  
-  signupContainer: {
+  signupRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    alignItems: 'center',
+    marginTop: 20,
   },
-  
-  signupText: {
-    fontSize: 16,
-    color: colors.light,
+  noAccountText: {
+    color: colors.textSecondary,
+    fontSize: 15,
   },
-  
   signupLink: {
-    fontSize: 16,
-    color: colors.primary,
+    color: colors.accent,
+    fontSize: 15,
     fontWeight: '600',
   },
 });
