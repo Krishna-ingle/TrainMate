@@ -1,236 +1,102 @@
-import React, { useRef } from 'react';
-import {
-  View,
-  StyleSheet,
-  SafeAreaView,
-  StatusBar,
-} from 'react-native';
-import colors from '../Assets/colors';
+import React, { useRef, useState, useEffect } from 'react';
+import { View, StyleSheet, StatusBar, Dimensions, Text, TouchableOpacity, Platform } from 'react-native';
 import { WebView } from 'react-native-webview';
-
-import { Fragment } from './fragmentScreen';
-import SourceDestinationCardView from './sourceDestinationCardView';
-
-// redux
 import { useSelector } from 'react-redux';
+import { Menu, Bell } from 'lucide-react-native';
 import type { RootState } from '../Redux/store';
+import SourceDestinationCardView from './sourceDestinationCardView';
+import { Fragment } from './fragmentScreen';
 
-const MapViewComponent = () => {
-  const station = { lat: 20.736468, lon: 77.354825, name: 'Murtizapur Jn', code: 'MZR' };
-  const onlineFriends = 5;
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
+const MapViewComponent = ({ needUpdate, setNeedUpdate }: any) => {
   const webRef = useRef<WebView>(null);
   const travelInfo = useSelector((s: RootState) => s.travelInfo);
-
-  // IMPORTANT: used to trigger map update AFTER redux state updates
-  const [needUpdate, setNeedUpdate] = React.useState(false);
+  const mapTileLayer = 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
 
   const script = `
-    // 1) Station data from React Native
-    var stationLat = ${station.lat};
-    var stationLon = ${station.lon};
-    var stationName = "${station.name}";
-    var stationCode = "${station.code}";
-    var onlineFriends = ${onlineFriends};
-
-    // 2) Create map
-    var map = L.map('map', { zoomControl: false }).setView([stationLat, stationLon], 18);
-
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-    }).addTo(map);
-
-    // 3) Station marker (orange)
-    var orangeIcon = L.icon({
-      iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-orange.png',
-      shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-      iconSize: [25, 41],
-      iconAnchor: [12, 41],
-      popupAnchor: [1, 7],
-      shadowSize: [41, 41]
-    });
-
-    var stationMarker = L.marker([stationLat, stationLon], { icon: orangeIcon }).addTo(map);
-
-    function buildPopupHtml() {
-      return (
-        '<div>' +
-          '<div style="font-size:14px;font-weight:700;color:#E06E21;margin-bottom:4px;">' +
-            stationName + ' (' + stationCode + ')' +
-          '</div>' +
-          '<div style="font-size:12px;color:#8A7A6A;margin-bottom:2px;">TrainMate station view</div>' +
-          '<div style="font-size:12px;color:#1F1300;">Friends present: <strong>' + onlineFriends + '</strong></div>' +
-        '</div>'
-      );
-    }
-
-    stationMarker.bindPopup(buildPopupHtml()).openPopup();
-
-    // 4) Circle radius
-    var RADIUS_M = 60;
-
-    var stationCircle = L.circle([stationLat, stationLon], {
-      radius: RADIUS_M,
-      color: '#FFA500',
-      fillColor: '#FFA500',
-      fillOpacity: 0.25,
-      weight: 3,
-      opacity: 1
-    }).addTo(map);
-
-    // 5) Friend markers layer
+    var stationLat = ${travelInfo.sourceLat || 20.5937};
+    var stationLon = ${travelInfo.soureceLon || 78.9629};
+    var map = L.map('map', { zoomControl: false, attributionControl: false }).setView([stationLat, stationLon], 16);
+    L.tileLayer('${mapTileLayer}').addTo(map);
+    var circleZone = L.circle([stationLat, stationLon], { color: '#FF8C00', fillColor: '#FFA500', fillOpacity: 0.15, radius: 250, weight: 1 }).addTo(map);
+    var stationIcon = L.divIcon({ className: 'station-marker', html: "<div style='background-color:#000; width:14px; height:14px; border-radius:50%; border:3px solid #fff; box-shadow: 0 0 10px rgba(0,0,0,0.3);'></div>", iconSize: [20, 20], iconAnchor: [10, 10] });
+    var mainMarker = L.marker([stationLat, stationLon], { icon: stationIcon }).addTo(map);
     var friendsLayer = L.layerGroup().addTo(map);
-
-    // 6) Random point generator within radius
-    function randomPointInRadius(centerLat, centerLon, radiusMeters) {
-      var y0 = centerLat;
-      var x0 = centerLon;
-
-      var rd = radiusMeters / 111300; // meters -> degrees approx
-      var u = Math.random();
-      var v = Math.random();
-
-      var w = rd * Math.sqrt(u);
-      var t = 2 * Math.PI * v;
-
-      var x = w * Math.cos(t);
-      var y = w * Math.sin(t);
-
-      // fix longitude distance by latitude
-      var xp = x / Math.cos(y0 * Math.PI / 180);
-
-      return { lat: y + y0, lng: xp + x0 };
-    }
-
-    // 7) Render N random friends
-    function renderRandomFriends(count) {
+    function addFriendMarkers(lat, lon) {
       friendsLayer.clearLayers();
-
-      var names = ['Amit', 'Sakshi', 'Rohit', 'Neha', 'Om', 'Ishita', 'Tanmay', 'Priya'];
-
-      for (var i = 0; i < count; i++) {
-        var p = randomPointInRadius(stationLat, stationLon, RADIUS_M);
-        var friendName = names[i % names.length];
-
-        var icon = L.divIcon({
-          className: '',
-          iconSize: [40, 40],
-          html:
-            '<div style="' +
-              'width:40px;height:40px;border-radius:20px;' +
-              'background:#ffff;color:rgba(248, 147, 6, 1);font-weight:1000;' +
-              'display:flex;align-items:center;justify-content:center;' +
-              'border:3px solid #fff;box-shadow:0 6px 14px rgba(0, 0, 0, 0.18);' +
-            '">' + friendName[0] + '</div>'
-        });
-
-        L.marker([p.lat, p.lng], { icon: icon })
-          .addTo(friendsLayer)
-          .bindPopup('<b>' + friendName + '</b><br/>Near ' + stationCode);
-      }
+      const friends = [{ name: 'AJ', oLat: 0.0006, oLon: 0.0008 }, { name: 'RK', oLat: -0.0004, oLon: -0.0009 }, { name: 'SK', oLat: 0.0003, oLon: -0.0005 }];
+      friends.forEach(f => {
+        var icon = L.divIcon({ className: 'friend-marker', html: \`<div style="width:34px; height:34px; border-radius:17px; background:#FFB300; border:2px solid white; display:flex; align-items:center; justify-content:center; color:white; font-weight:900; font-size:11px; box-shadow: 0 4px 10px rgba(0,0,0,0.25);">\${f.name}</div>\`, iconSize: [34, 34], iconAnchor: [17, 17] });
+        L.marker([lat + f.oLat, lon + f.oLon], { icon: icon }).addTo(friendsLayer);
+      });
     }
-
-    renderRandomFriends(onlineFriends);
-
-    // ======= allow React Native to update map without reload =======
-    window.updateStation = function(lat, lon, name, code) {
-      if (lat == null || lon == null) return;
-
-      stationLat = lat;
-      stationLon = lon;
-      stationName = name || stationName;
-      stationCode = code || stationCode;
-
-      map.setView([stationLat, stationLon], 18);
-
-      stationMarker.setLatLng([stationLat, stationLon]);
-      stationMarker.bindPopup(buildPopupHtml()).openPopup();
-
-      stationCircle.setLatLng([stationLat, stationLon]);
-
-      // IMPORTANT: redraw friends near new station
-      renderRandomFriends(onlineFriends);
+    addFriendMarkers(stationLat, stationLon);
+    window.updateStation = function(lat, lon) {
+      if (!lat || !lon) return;
+      map.flyTo([lat, lon], 16, { duration: 1.2 });
+      mainMarker.setLatLng([lat, lon]);
+      circleZone.setLatLng([lat, lon]);
+      addFriendMarkers(lat, lon);
     };
-    // =============================================================
   `;
 
-  const html = `
-<!DOCTYPE html>
-<html>
-  <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <style>
-      html, body { padding: 0; height: 100%; width:100%; background: #fcf9f7ff; }
-      #map-wrapper { position: absolute; inset: 0px; overflow: hidden; }
-      #map { position: absolute; inset: 0; }
-    </style>
-  </head>
-  <body>
-    <div id="map-wrapper">
-      <div id="map"></div>
-    </div>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script>
-      ${script}
-    </script>
-  </body>
-</html>
-`;
-
-  // After swap, run updateStation with NEW redux values
-  React.useEffect(() => {
-    if (!needUpdate) return;
-
-    const js = `
-      window.updateStation(
-        ${travelInfo.sourceLat ?? 'null'},
-        ${travelInfo.soureceLon ?? 'null'},
-        ${JSON.stringify(travelInfo.soureceStation ?? '')},
-        ${JSON.stringify(travelInfo.soureceCode ?? '')}
-      );
-      true;
-    `;
-
-    webRef.current?.injectJavaScript(js);
-    setNeedUpdate(false);
-  }, [needUpdate, travelInfo]);
+  useEffect(() => {
+    if (needUpdate && webRef.current) {
+      webRef.current.injectJavaScript(`window.updateStation(${travelInfo.sourceLat}, ${travelInfo.soureceLon}); true;`);
+      setNeedUpdate(false);
+    }
+  }, [needUpdate, travelInfo, setNeedUpdate]);
 
   return (
-    <View style={styles.mapWrapper}>
-      <SourceDestinationCardView onSwapped={() => setNeedUpdate(true)} />
-      <WebView ref={webRef} source={{ html }} style={styles.webview} />
+    <View style={StyleSheet.absoluteFill}>
+      <WebView 
+        ref={webRef} 
+        source={{ html: `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" /><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><style>body { margin: 0; padding: 0; background-color: #f8f9fa; } #map { height: 100vh; width: 100vw; }</style></head><body><div id="map"></div><script>${script}</script></body></html>` }} 
+        scrollEnabled={false} style={StyleSheet.absoluteFill} 
+        onLoadEnd={() => webRef.current?.injectJavaScript(`window.updateStation(${travelInfo.sourceLat}, ${travelInfo.soureceLon}); true;`)}
+      />
     </View>
   );
 };
 
 export const MainScreen = () => {
+  const [needUpdate, setNeedUpdate] = useState(false);
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.primaryDark} />
-      <View style={styles.root}>
-        <MapViewComponent />
-        <Fragment />
+    <View style={styles.root}>
+      <StatusBar translucent backgroundColor="transparent" barStyle="dark-content" />
+      <MapViewComponent needUpdate={needUpdate} setNeedUpdate={setNeedUpdate} />
+
+      <View style={styles.customHeader}>
+        <TouchableOpacity style={styles.headerIcon}><Menu color="#000" size={28} /></TouchableOpacity>
+        <TouchableOpacity style={styles.headerIcon}><Bell color="#000" size={26} /></TouchableOpacity>
       </View>
-    </SafeAreaView>
+
+      <View style={styles.floatingTopCard}>
+        <SourceDestinationCardView onSwapped={() => setNeedUpdate(true)} />
+      </View>
+
+      <View style={styles.bottomSheet}>
+        <View style={styles.dragHandle} />
+        <Text style={styles.sheetTitle}>Nearby Station Activity</Text>
+        
+        {/* Fragment wrapper with flex:1 to allow Tab Navigator to show */}
+        <View style={styles.fragmentWrapper}>
+          <Fragment /> 
+        </View>
+      </View>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: colors.background || '#fff',
-  },
-  root: {
-    flex: 1,
-  },
-  mapWrapper: {
-    overflow: 'hidden',
-    height: '55%',
-    width: '100%',
-    justifyContent: 'center',
-  },
-  webview: {
-    flex: 1,
-  },
+  root: { flex: 1, backgroundColor: '#fff' },
+  customHeader: { position: 'absolute', top: Platform.OS === 'ios' ? 50 : 40, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, zIndex: 30 },
+  headerIcon: { padding: 5 },
+  floatingTopCard: { position: 'absolute', top: Platform.OS === 'ios' ? 110 : 100, left: 20, right: 20, zIndex: 20 },
+  bottomSheet: { position: 'absolute', bottom: 0, width: SCREEN_WIDTH, height: SCREEN_HEIGHT * 0.45, backgroundColor: '#fff', borderTopLeftRadius: 35, borderTopRightRadius: 35, paddingHorizontal: 20, elevation: 25, shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 20 },
+  dragHandle: { width: 40, height: 4, backgroundColor: '#E0E0E0', borderRadius: 2, alignSelf: 'center', marginVertical: 15 },
+  sheetTitle: { fontSize: 22, fontWeight: '900', color: '#000', marginBottom: 10 },
+  fragmentWrapper: { flex: 1 }, 
 });

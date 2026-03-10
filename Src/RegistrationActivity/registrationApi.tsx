@@ -1,4 +1,6 @@
 import { Alert } from "react-native";
+import ApiHelper from "../Services/ApiHelper"; // Using ApiHelper for consistency
+import { TokenStorage } from "../Services/TokenService";
 
 interface RegData {
     first_name: string;
@@ -11,31 +13,44 @@ interface RegData {
 
 export const RegistrationApi = async (regData: RegData, navigation?: any): Promise<void> => {
     try {
-        console.log("Registration Data:", regData);
-        const response = await fetch('https://trainmate-9y7c.onrender.com/register/', {
-            method: 'POST',
+        console.log("Starting Registration for:", regData.email);
+
+        // 1. Execute Request using ApiHelper
+        const response = await ApiHelper.post('/register/', regData, {
             headers: {
                 'Content-Type': 'application/json',
+                'Accept': 'application/json'
             },
-            body: JSON.stringify(regData),
         });
-        console.log("Registration API Response Status:", response.status);
-        const data = await response.json();
 
-        // Matching your API response: { "status": true, "comments": "string" }
-        if (response.ok && data.status === true) {
-            Alert.alert("Success", data.comments || "Account created successfully!");
-            console.log("Account create API Response:", data);
+        const { status, access_token, refresh_token, comments } = response.data;
+
+        if (status === true && access_token) {
+            await TokenStorage.saveTokens(access_token, refresh_token);
+            console.log("Registration successful, tokens saved.");
+            Alert.alert("Success", comments || "Account created successfully!");
+
             if (navigation) {
-                navigation.navigate("TravelInfoScreen");
+                navigation.reset({
+                    index: 0,
+                    routes: [{ name: "TravelInfoScreen" }],
+                });
             }
         } else {
-            // Handle 422 Validation errors (FastAPI style) or status: false
-            const errorMessage = data.detail ? data.detail[0].msg : (data.comments || "Registration failed");
-            Alert.alert("Registration Failed", errorMessage);
+            Alert.alert("Registration Failed", comments || "Please check your details.");
         }
-    } catch (error) {
-        console.error("Error during registration:", error);
-        Alert.alert("Connection Error", "Could not connect to the server. Please try again later.");
+
+    } catch (error: any) {
+        console.error("Registration Error:", error.response?.data || error.message);
+
+        let errorMessage = "Could not connect to the server.";
+        
+        if (error.response?.data?.detail) {
+            errorMessage = error.response.data.detail[0].msg || "Validation error";
+        } else if (error.response?.data?.comments) {
+            errorMessage = error.response.data.comments;
+        }
+
+        Alert.alert("Registration Failed", errorMessage);
     }
 };

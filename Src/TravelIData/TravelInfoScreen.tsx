@@ -18,8 +18,9 @@ import { useNavigation } from '@react-navigation/native';
 import { useDispatch } from 'react-redux';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { setTravelInfo } from '../Redux/slices/travelInfoSlice';
+import { setUserData } from '../Redux/slices/userInfoSlice';
 import stationsData from "../Assets/Data/stations.json";
-
+import { saveTravelDataApi } from './TravellingDataApi';
 const stations = stationsData.features.map((f: any) => {
   const props = f.properties || {};
   const coords = f.geometry?.coordinates || [];
@@ -86,31 +87,80 @@ export const TravelInfoScreen: React.FC = () => {
     }
   };
 
-  const handleSave = () => {
-    if (!selectedSourceStation || !selectedDestinationStation) {
-      Alert.alert("Missing Info", "Please select both stations.");
-      return;
-    }
-    const finalProfession = profession === 'other' ? customProfession : profession;
 
-    // Matching the Redux State Typos exactly to fix the Error
-    dispatch(setTravelInfo({
-      soureceStation: selectedSourceStation?.name || null,
-      soureceCode: selectedSourceStation?.code || null,
-      sourceLat: selectedSourceStation?.lat || null,
-      soureceLon: selectedSourceStation?.lon || null,
-      destinationStation: selectedDestinationStation?.name || null,
-      destinationCode: selectedDestinationStation?.code || null,
-      destinationLat: selectedDestinationStation?.lat || null,
-      destinationLon: selectedDestinationStation?.lon || null,
-      sourceTime: sourceTimeStr || null,
-      destinationTime: destTimeStr || null,
-      profession: finalProfession || null,
-      workLocation: workLocation || null,
-    }));
+const handleSave = async () => {
+  if (!selectedSourceStation || !selectedDestinationStation) {
+    Alert.alert("Missing Info", "Please select both stations.");
+    return;
+  }
 
-    navigation.navigate('MainTabs');
+  const travelPayload = {
+    src_lat: selectedSourceStation.lat,
+    src_long: selectedSourceStation.lon,
+    dest_lat: selectedDestinationStation.lat,
+    dest_long: selectedDestinationStation.lon,
+    office_name: workLocation || "Not Specified",
+    start_time: sourceTimeDate.toISOString(),
+    end_time: destTimeDate.toISOString(),
+    src_name: selectedSourceStation.name,
+    dest_name: selectedDestinationStation.name,
   };
+
+  console.log("Prepared Payload:", JSON.stringify(travelPayload, null, 2));
+
+
+
+
+  try {
+    const result = await saveTravelDataApi(travelPayload);
+    
+    // VERIFICATION CONSOLE
+    console.log("RAW API RESPONSE:", JSON.stringify(result.data, null, 2));
+
+    if (result.status) {
+      // ⚠️ FIX: Mapping result.data keys to Slice keys
+      dispatch(setTravelInfo({
+        soureceStation: result.data.source_name, // Fixed key
+        sourceLat: result.data.src_lat,
+        soureceLon: result.data.src_long,        // Use src_long from API
+        destinationStation: result.data.dest_name, // Fixed key
+        destinationLat: result.data.dest_lat,
+        destinationLon: result.data.dest_long,
+        sourceTime: result.data.start_time,
+        destinationTime: result.data.end_time,
+        officeName: result.data.office_name,
+      }));
+
+      // Update User Info
+      dispatch(setUserData({
+        first_name: result.data.first_name,
+        last_name: result.data.last_name,
+        email: result.data.email,
+        mob_no: result.data.mob_no,
+        gender: result.data.gender,
+        user_id: result.data.user_id,
+      }));
+
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'BottomTabs' }],
+      });
+    }
+  } catch (error: any) {
+    console.error("SAVE ERROR:", error);
+    Alert.alert("Error", "Failed to save travel data.");
+  }
+};
+
+
+const handleCheckPayload = () => {
+  const payLoad = { 
+    srcName : selectedSourceStation?.name || "N/A",
+    destName : selectedDestinationStation?.name || "N/A",
+  }
+
+  Alert.alert("Payload Check", JSON.stringify(payLoad, null, 2));
+}
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -220,6 +270,11 @@ export const TravelInfoScreen: React.FC = () => {
 
             <Pressable onPress={handleSave} style={styles.primaryButton}>
               <Text style={styles.primaryButtonText}>Save and Continue</Text>
+            </Pressable>
+
+
+             <Pressable onPress={handleCheckPayload} style={styles.primaryButton}>
+              <Text style={styles.primaryButtonText}>check</Text>
             </Pressable>
           </ScrollView>
         </TouchableWithoutFeedback>

@@ -5,13 +5,14 @@ import { createMaterialTopTabNavigator } from '@react-navigation/material-top-ta
 import { TrainSuggestScreen } from "./trainSuggestScreen";
 import { PresentFriendScreen } from "./presentFriendScreen";
 import colors from "../Assets/colors";
+import { MyFriendsScreen } from "../MyFriendActivity/myFriendScreen";
 
 const Tab = createMaterialTopTabNavigator();
 
 export const Fragment = () => {
     return (
         <Tab.Navigator 
-         screenOptions={{
+        screenOptions={{
         tabBarActiveTintColor: colors.primaryDark,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarLabelStyle: {
@@ -30,6 +31,7 @@ export const Fragment = () => {
             <Tab.Screen name="PresentFriendScreen"
              component={PresentFriendScreen} 
              options={{ tabBarLabel: 'Present Friends' }} />
+
         </Tab.Navigator>
     )
 }

@@ -1,9 +1,10 @@
 import { configureStore } from "@reduxjs/toolkit";
 import TravelInfoReducer from "./slices/travelInfoSlice";
-
+import userReducer from "./slices/userInfoSlice";
 export const store = configureStore({
     reducer: {
-         travelInfo: TravelInfoReducer
+         travelInfo: TravelInfoReducer,
+         user : userReducer
     },
 });
 

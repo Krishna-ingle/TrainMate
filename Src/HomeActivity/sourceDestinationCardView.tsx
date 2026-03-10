@@ -1,78 +1,67 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withTiming,
-  runOnJS,
+import Animated, { 
+  useSharedValue, 
+  useAnimatedStyle, 
+  withTiming, 
+  runOnJS 
 } from 'react-native-reanimated';
 import { ArrowRightLeft } from 'lucide-react-native';
-import colors from '../Assets/colors';
-
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '../Redux/store';
 import { swapTravelInfo } from '../Redux/slices/travelInfoSlice';
 
-const DURATION = 220;
-
-type Props = {
-  onSwapped?: () => void;
-};
-
-export default function SourceDestinationCardView({ onSwapped }: Props) {
+export default function SourceDestinationCardView({ onSwapped }: { onSwapped?: () => void }) {
   const dispatch = useDispatch<AppDispatch>();
   const travelInfo = useSelector((state: RootState) => state.travelInfo);
-
   const progress = useSharedValue(0);
-  const [rowWidth, setRowWidth] = React.useState(0);
 
-  const gap = 12;
-  const iconSize = 28;
-  const sideWidth = rowWidth > 0 ? (rowWidth - iconSize - gap * 2) / 2 : 0;
-  const slide = sideWidth + iconSize + gap * 2;
-
-  const leftStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: withTiming(progress.value * slide, { duration: DURATION }) }],
-  }));
-
-  const rightStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: withTiming(-progress.value * slide, { duration: DURATION }) }],
-  }));
-
-  // This runs ONLY once (after animation)
-  const doSwapRedux = () => {
+  // 1. Separate JS function to handle data updates
+  const handleDataSwap = () => {
     dispatch(swapTravelInfo());
-    onSwapped?.();
+    if (onSwapped) {
+      onSwapped();
+    }
   };
 
   const onPressSwap = () => {
-    if (!rowWidth) return;
-
-    progress.value = withTiming(1, { duration: DURATION }, (finished) => {
+    // 2. Start animation on the UI thread
+    progress.value = withTiming(1, { duration: 250 }, (finished) => {
       if (finished) {
-        runOnJS(doSwapRedux)();
-        progress.value = withTiming(0, { duration: DURATION });
+        // 3. SECURE BRIDGE: Call the JS function from the UI thread
+        runOnJS(handleDataSwap)();
+
+        // 4. Return names to visible state
+        progress.value = withTiming(0, { duration: 250 });
       }
     });
   };
 
+  const leftStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: progress.value * 60 }],
+    opacity: 1 - progress.value,
+  }));
+
+  const rightStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -progress.value * 60 }],
+    opacity: 1 - progress.value,
+  }));
+
   return (
     <Pressable onPress={onPressSwap} style={styles.cardContainer}>
-      <View
-        style={[styles.cardRow, { gap }]}
-        onLayout={(e) => setRowWidth(e.nativeEvent.layout.width)}
-      >
-        <Animated.View style={[{ flex: 1 }, leftStyle]}>
+      <View style={styles.cardRow}>
+        {/* Using flex: 1 to ensure text has room to display */}
+        <Animated.View style={[styles.stationBox, leftStyle]}>
           <Text style={styles.stationText} numberOfLines={1}>
-            {travelInfo.soureceStation ?? 'not define'} ({travelInfo.soureceCode ?? 'no'})
+            {travelInfo.soureceStation || 'Select Source'}
           </Text>
         </Animated.View>
 
-        <ArrowRightLeft size={iconSize} color="#E06E21" />
+        <ArrowRightLeft size={22} color="#E06E21" />
 
-        <Animated.View style={[{ flex: 1, alignItems: 'flex-end' }, rightStyle]}>
+        <Animated.View style={[styles.stationBox, { alignItems: 'flex-end' }, rightStyle]}>
           <Text style={styles.stationText} numberOfLines={1}>
-            {travelInfo.destinationStation ?? 'not define'} ({travelInfo.destinationCode ?? 'no'})
+            {travelInfo.destinationStation || 'Select Destination'}
           </Text>
         </Animated.View>
       </View>
@@ -82,28 +71,30 @@ export default function SourceDestinationCardView({ onSwapped }: Props) {
 
 const styles = StyleSheet.create({
   cardContainer: {
-    height: 48,
-    backgroundColor: colors.white,
+    backgroundColor: '#fff',
     width: '90%',
     alignSelf: 'center',
-    borderRadius: 15,
-    justifyContent: 'center',
-    elevation: 3,
-    position: 'absolute',
-    top: 20,
-    zIndex: 10,
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 15,
+    // Soft Uber-style shadow
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 6,
   },
   cardRow: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
     alignItems: 'center',
-    padding: 10,
-    backgroundColor: colors.white,
+    justifyContent: 'space-between',
   },
-  stationText: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: colors.subHeading,
-    maxWidth: '40%',
+  stationBox: { 
+    flex: 1, // Fixes the "text not showing" issue
+  },
+  stationText: { 
+    fontSize: 16, 
+    fontWeight: '700', 
+    color: '#333' 
   },
 });

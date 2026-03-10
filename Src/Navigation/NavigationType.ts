@@ -5,6 +5,10 @@ export type RootStackParamList = {
     RegistrationScreen: undefined;
     TravelInfoScreen: undefined;
     BottomTabs: undefined;
+    RequestsScreen: undefined;
+    FriendsScreen: undefined;
+    SentRequestsScreen: undefined;
+    
 };
 
 export type BottomTabParamList = {
@@ -12,4 +16,6 @@ export type BottomTabParamList = {
     MassageFriendList: undefined;
     AddFriendList: undefined;
     MainScreen:undefined;
+    MyFriendsScreen: undefined;
+    UserProfileScreen: undefined;
 }

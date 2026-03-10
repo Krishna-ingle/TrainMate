@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { loginApi } from './loginApi';
-import { loginWithMobileApi } from './loginWithMobileApi';
+import { useDispatch } from 'react-redux';
 const { width, height } = Dimensions.get('window');
 
 const colors = {
@@ -29,6 +29,7 @@ const colors = {
 
 export default function LoginScreen() {
   const navigation = useNavigation() as any;
+  const dispatch = useDispatch();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -48,7 +49,7 @@ const handleLogin = async () => {
       password: password.trim(),
     };
 
-    await loginApi(payload, navigation);
+    await loginApi(payload, navigation, dispatch);
   } catch (error) {
     console.log("Component login error");
   } finally {

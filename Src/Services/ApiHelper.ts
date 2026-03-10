@@ -6,7 +6,7 @@ const BASE_URL = 'https://trainmate-9y7c.onrender.com';
 
 const ApiHelper = axios.create({
   baseURL: BASE_URL,
-  timeout: 30000, // Increased for Render "cold starts"
+  timeout: 30000,
   headers: { 'Content-Type': 'application/json' },
 });
 
