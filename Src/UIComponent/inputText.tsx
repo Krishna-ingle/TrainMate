@@ -1,16 +1,14 @@
 import React from 'react';
 import { TextInput, StyleSheet, KeyboardTypeOptions } from 'react-native';
+import { useTheme } from '../Context/ThemeContext';
 
 type prop = {
-    // ✅ EXISTING PROPS (keep exactly the same)
     value: string;
     onChangeText: (text: string) => void;
     placeholder: string;
     secureTextEntry?: boolean;
     onFocus?: () => void;
     editable?: boolean;
-    
-    // ✅ NEW PROPS - ALL OPTIONAL with ? mark
     multiline?: boolean;
     keyboardType?: KeyboardTypeOptions;
     autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
@@ -20,18 +18,16 @@ type prop = {
     returnKeyType?: 'done' | 'go' | 'next' | 'search' | 'send';
     onSubmitEditing?: () => void;
     blurOnSubmit?: boolean;
+    placeholderTextColor?: string;
 }
 
 const InputText: React.FC<prop> = ({ 
-  // ✅ EXISTING PROPS
   value, 
   onChangeText, 
   placeholder,
   secureTextEntry = false,
   onFocus,
   editable = true,
-  
-  // ✅ NEW PROPS with DEFAULT VALUES (this prevents breaking changes)
   multiline = false,
   keyboardType = 'default',
   autoCapitalize = 'sentences',
@@ -41,22 +37,28 @@ const InputText: React.FC<prop> = ({
   returnKeyType = 'done',
   onSubmitEditing = undefined,
   blurOnSubmit = true,
+  placeholderTextColor,
 }) => {
+  const { theme, isDark } = useTheme();
+
   return (
     <TextInput
       style={[
         styles.input,
+        { 
+          color: theme.text, 
+          borderColor: theme.border, 
+          backgroundColor: isDark ? theme.surface : '#FFFFFF' 
+        },
         multiline && styles.multilineInput,
       ]}
-      // ✅ EXISTING PROPS
       value={value}
       onChangeText={onChangeText}
       placeholder={placeholder}
+      placeholderTextColor={placeholderTextColor || (isDark ? '#666' : '#AAA')}
       secureTextEntry={secureTextEntry}
       onFocus={onFocus}
       editable={editable}
-      
-      // ✅ NEW PROPS - only pass if they have values
       multiline={multiline}
       keyboardType={keyboardType}
       autoCapitalize={autoCapitalize}
@@ -73,17 +75,16 @@ const InputText: React.FC<prop> = ({
 const styles = StyleSheet.create({
   input: {
     height: 50,
-    width: '85%',
+    width: '100%', // Fixed from 85% to be more flexible within containers
     borderWidth: 1,
-    borderColor: '#ccc',
     marginBottom: 16,
-    paddingHorizontal: 10,
-    borderRadius: 5,
-    fontSize: 18,
+    paddingHorizontal: 15,
+    borderRadius: 12, // More premium rounded corners
+    fontSize: 16,
   },
   multilineInput: {
-    height: 80,
-    paddingTop: 10,
+    height: 100,
+    paddingTop: 12,
     textAlignVertical: 'top',
   },
 });

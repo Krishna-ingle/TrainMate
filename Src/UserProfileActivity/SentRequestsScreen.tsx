@@ -7,34 +7,39 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
+  SafeAreaView,
+  StatusBar,
   Alert
 } from 'react-native';
 import ApiHelper from '../Services/ApiHelper';
+import { FriendService } from '../Services/FriendService';
+import { useTheme } from '../Context/ThemeContext';
+import ThemedModal from '../UIComponent/ThemedModal';
 
 interface SentRequest {
   id: number;
   receiver_id: number;
   created_at: string;
   status: string;
-  // Note: If your backend returns names here, add them. 
-  // If not, we use the Receiver ID as a placeholder.
   first_name?: string; 
   last_name?: string;
 }
 
 export const SentRequestsScreen = () => {
+  const { theme, isDark } = useTheme();
   const [requests, setRequests] = useState<SentRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  
+  // Modal & Cancelling State
+  const [modalVisible, setModalVisible] = useState(false);
+  const [requestToCancel, setRequestToCancel] = useState<{id: number, receiverId: number} | null>(null);
+  const [cancellingId, setCancellingId] = useState<number | null>(null);
 
   const fetchSentRequests = async () => {
     try {
-      // Using POST as established with your 405/404 fixes
-      console.log("Fetching sent requests...");
       const response = await ApiHelper.post('/get_pending_sent_requests');
-        console.log("Raw API Response:", response.data);
       if (response.data && response.data.status) {
-        // Filter out nulls from the API response
         const validRequests = (response.data.requests || []).filter((r: any) => r !== null);
         setRequests(validRequests);
       }
@@ -50,60 +55,85 @@ export const SentRequestsScreen = () => {
     fetchSentRequests();
   }, []);
 
-  const handleCancelRequest = (id: number) => {
-    Alert.alert(
-      "Cancel Request",
-      "Are you sure you want to withdraw this friend request?",
-      [
-        { text: "No", style: "cancel" },
-        { 
-          text: "Yes, Cancel", 
-          style: "destructive",
-          onPress: () => {
-            // Logic to call cancel API would go here
-            setRequests(prev => prev.filter(req => req.id !== id));
-          }
-        }
-      ]
+  const handleCancelPress = (requestId: number, receiverId: number) => {
+    setRequestToCancel({ id: requestId, receiverId });
+    setModalVisible(true);
+  };
+
+  const confirmCancel = async () => {
+    if (!requestToCancel) return;
+    
+    setModalVisible(false);
+    setCancellingId(requestToCancel.id);
+    
+    try {
+      const data = await FriendService.cancelRequest(requestToCancel.receiverId);
+      
+      if (data && data.status) {
+        setRequests(prev => prev.filter(req => req.id !== requestToCancel.id));
+        // Optional: show a small toast or just let the item disappear
+      } else {
+        Alert.alert("Error", data?.comments || "Could not cancel request.");
+      }
+    } catch (error) {
+      console.error("Cancel Request Error:", error);
+      Alert.alert("Error", "An error occurred while canceling the request.");
+    } finally {
+      setCancellingId(null);
+      setRequestToCancel(null);
+    }
+  };
+
+  const renderItem = ({ item }: { item: SentRequest }) => {
+    const isThisCancelling = cancellingId === item.id;
+
+    return (
+      <View style={[styles.requestCard, { borderBottomColor: theme.border }]}>
+        <View style={styles.userSection}>
+          <View style={[styles.avatar, { backgroundColor: isDark ? theme.surface : '#F5F5F5', borderColor: theme.border }]}>
+            <Text style={[styles.avatarText, { color: theme.text }]}>
+              {item.first_name ? item.first_name[0] : 'U'}
+            </Text>
+          </View>
+          <View>
+            <Text style={[styles.nameText, { color: theme.text }]}>
+              {item.first_name ? `${item.first_name} ${item.last_name}` : `User #${item.receiver_id}`}
+            </Text>
+            <Text style={[styles.statusText, { color: theme.textSecondary }]}>Waiting for approval • {item.status}</Text>
+          </View>
+        </View>
+
+        <TouchableOpacity 
+          style={[
+            styles.cancelBtn, 
+            { backgroundColor: isDark ? '#2A2A2A' : '#F0F0F0' }, // Improved visibility for dark mode
+            isThisCancelling && { opacity: 0.6 }
+          ]}
+          onPress={() => handleCancelPress(item.id, item.receiver_id)}
+          disabled={isThisCancelling}
+        >
+          {isThisCancelling ? (
+            <ActivityIndicator size="small" color={isDark ? theme.primary : '#000'} />
+          ) : (
+            <Text style={[styles.cancelBtnText, { color: isDark ? '#FF6B6B' : theme.text }]}>Cancel</Text>
+          )}
+        </TouchableOpacity>
+      </View>
     );
   };
 
-  const renderItem = ({ item }: { item: SentRequest }) => (
-    <View style={styles.requestCard}>
-      <View style={styles.userSection}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>
-            {item.first_name ? item.first_name[0] : 'U'}
-          </Text>
-        </View>
-        <View>
-          <Text style={styles.nameText}>
-            {item.first_name ? `${item.first_name} ${item.last_name}` : `User #${item.receiver_id}`}
-          </Text>
-          <Text style={styles.statusText}>Waiting for approval • {item.status}</Text>
-        </View>
-      </View>
-
-      <TouchableOpacity 
-        style={styles.cancelBtn}
-        onPress={() => handleCancelRequest(item.id)}
-      >
-        <Text style={styles.cancelBtnText}>Cancel</Text>
-      </TouchableOpacity>
-    </View>
-  );
-
   return (
-    <View style={styles.container}>
-      {/* Header (Instagram Style) */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Sent Requests</Text>
-        <Text style={styles.headerSubtitle}>You have {requests.length} requests pending</Text>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar barStyle={theme.statusBar} />
+      
+      <View style={[styles.header, { borderBottomColor: theme.border }]}>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Sent Requests</Text>
+        <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]}>You have {requests.length} requests pending</Text>
       </View>
 
       {loading && !refreshing ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#000" />
+          <ActivityIndicator size="large" color={theme.primary} />
         </View>
       ) : (
         <FlatList
@@ -112,60 +142,70 @@ export const SentRequestsScreen = () => {
           renderItem={renderItem}
           contentContainerStyle={styles.listContainer}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => {setRefreshing(true); fetchSentRequests();}} tintColor="#000" />
+            <RefreshControl refreshing={refreshing} onRefresh={() => {setRefreshing(true); fetchSentRequests();}} tintColor={theme.primary} />
           }
           ListEmptyComponent={
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyTitle}>No Pending Invites</Text>
-              <Text style={styles.emptySub}>When you send a request, it will appear here.</Text>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>No Pending Invites</Text>
+              <Text style={[styles.emptySub, { color: theme.textSecondary }]}>When you send a request, it will appear here.</Text>
             </View>
           }
         />
       )}
-    </View>
+
+      <ThemedModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onConfirm={confirmCancel}
+        title="Cancel Request"
+        message="Are you sure you want to withdraw this friend request?"
+        confirmText="Yes, Cancel"
+        type="destructive"
+      />
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
-  header: { paddingHorizontal: 20, paddingTop: 40, paddingBottom: 15, borderBottomWidth: 1, borderBottomColor: '#F2F2F2' },
-  headerTitle: { fontSize: 26, fontWeight: '800', color: '#000' },
-  headerSubtitle: { fontSize: 13, color: '#999', marginTop: 4 },
+  container: { flex: 1 },
+  header: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 15, borderBottomWidth: 1 },
+  headerTitle: { fontSize: 26, fontWeight: '800' },
+  headerSubtitle: { fontSize: 13, marginTop: 4 },
   
   listContainer: { padding: 20 },
   requestCard: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 20,
-    backgroundColor: '#fff',
+    paddingVertical: 15,
+    borderBottomWidth: 1,
   },
   userSection: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   avatar: {
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: '#F5F5F5',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 15,
     borderWidth: 1,
-    borderColor: '#EEE'
   },
-  avatarText: { fontSize: 18, fontWeight: '700', color: '#333' },
-  nameText: { fontSize: 16, fontWeight: '700', color: '#1A1A1A' },
-  statusText: { fontSize: 12, color: '#AAA', marginTop: 2 },
+  avatarText: { fontSize: 18, fontWeight: '700' },
+  nameText: { fontSize: 16, fontWeight: '700' },
+  statusText: { fontSize: 12, marginTop: 2 },
 
   cancelBtn: {
-    backgroundColor: '#F0F0F0', // Uber-style secondary button
     paddingHorizontal: 15,
-    paddingVertical: 8,
-    borderRadius: 8,
+    paddingVertical: 10, // Slightly larger for better hit area
+    borderRadius: 10,
+    minWidth: 80,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  cancelBtnText: { color: '#333', fontSize: 13, fontWeight: '600' },
+  cancelBtnText: { fontSize: 13, fontWeight: '700' },
 
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyContainer: { alignItems: 'center', marginTop: 100 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: '#333' },
-  emptySub: { fontSize: 14, color: '#999', marginTop: 8, textAlign: 'center', paddingHorizontal: 40 },
+  emptyTitle: { fontSize: 18, fontWeight: '700' },
+  emptySub: { fontSize: 14, marginTop: 8, textAlign: 'center', paddingHorizontal: 40 },
 });

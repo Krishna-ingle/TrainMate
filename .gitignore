@@ -34,12 +34,21 @@ local.properties
 *.keystore
 !debug.keystore
 .kotlin/
+google-services.json
+GoogleService-Info.plist
 
 # node.js
 #
 node_modules/
 npm-debug.log
 yarn-error.log
+*.log
+crash_log.txt
+filtered_log.txt
+full_log.txt
+
+# env files
+.env*
 
 # fastlane
 #
@@ -73,3 +82,5 @@ yarn-error.log
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+
+# IDE - VSCode

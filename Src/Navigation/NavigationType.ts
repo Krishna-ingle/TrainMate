@@ -8,7 +8,8 @@ export type RootStackParamList = {
     RequestsScreen: undefined;
     FriendsScreen: undefined;
     SentRequestsScreen: undefined;
-    
+    NotificationsScreen: undefined;
+    ChatScreen: { friendId: number; friendName: string; friendInitials: string };
 };
 
 export type BottomTabParamList = {

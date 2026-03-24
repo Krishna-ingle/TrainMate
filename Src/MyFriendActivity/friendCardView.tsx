@@ -7,31 +7,36 @@ import {
   ActivityIndicator, 
   Alert 
 } from 'react-native';
-import { FriendService } from '../Services/FriendService'; // Path to your service file
+import { FriendService } from '../Services/FriendService';
+import { MapPin } from 'lucide-react-native';
+import { useTheme } from '../Context/ThemeContext';
 
-export const FriendCard = ({ friend, onPress }: any) => {
+export const FriendCard = ({ friend, onPress, currentUserTravel }: any) => {
+  const { theme, isDark } = useTheme();
   const [isRequested, setIsRequested] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Logic to handle Connect/Cancel toggle
+  // Identify commonalities
+  const isSameSource = currentUserTravel?.soureceStation && friend.soureceStation && 
+                       currentUserTravel.soureceStation.toLowerCase().trim() === friend.soureceStation.toLowerCase().trim();
+  const isSameDest = currentUserTravel?.destinationStation && friend.destinationStation && 
+                     currentUserTravel.destinationStation.toLowerCase().trim() === friend.destinationStation.toLowerCase().trim();
+  const hasCommonality = isSameSource || isSameDest;
+
   const handleConnectionAction = async () => {
     setLoading(true);
     try {
       if (!isRequested) {
-        // CALL SEND REQUEST API
         const response = await FriendService.sendRequest(friend.user_id);
         if (response.status) {
           setIsRequested(true);
-          console.log("Connect Request Sent to:", friend.user_id);
         } else {
           Alert.alert("Request Failed", response.comments || "Try again later");
         }
       } else {
-        // CALL CANCEL REQUEST API
         const response = await FriendService.cancelRequest(friend.user_id);
         if (response.status) {
           setIsRequested(false);
-          console.log("Connect Request Cancelled for:", friend.user_id);
         } else {
           Alert.alert("Cancel Failed", response.comments || "Try again later");
         }
@@ -44,41 +49,50 @@ export const FriendCard = ({ friend, onPress }: any) => {
     }
   };
 
-  return (
-    <Pressable style={styles.card} onPress={onPress}>
-      <View style={styles.infoContainer}>
-        {/* Profile Avatar */}
-        <View style={styles.avatarMini}>
-          <Text style={styles.avatarTextMini}>
-            {friend.first_name ? friend.first_name[0] : 'U'}
-          </Text>
-        </View>
+  const initials = ((friend.first_name?.[0] || "") + (friend.last_name?.[0] || "") || "U").toUpperCase();
+  const colors_list = isDark ? ['#1A2B48', '#1A3320', '#332510', '#2C2C2E'] : ['#E5F1FF', '#EBF9EE', '#FFF5E5', '#F2F2F7'];
+  const text_colors = isDark ? ['#60A5FA', '#4ADE80', '#FBBF24', '#A1A1AA'] : ['#007AFF', '#34C759', '#FF9500', '#8E8E93'];
+  const colorIndex = (friend.user_id || 0) % colors_list.length;
 
-        {/* User Details */}
-        <View style={styles.nameContainer}>
-          <Text style={styles.friendName} numberOfLines={1}>
-            {friend.first_name} {friend.last_name}
-          </Text>
-          <Text style={styles.friendSub} numberOfLines={1}>
-            {friend.offine_name || "Daily Commuter"}
-          </Text>
-        </View>
+  return (
+    <Pressable style={[styles.card, { borderBottomColor: theme.border }]} onPress={onPress}>
+      <View style={styles.avatarContainer}>
+          <View style={[styles.avatar, { backgroundColor: colors_list[colorIndex] }]}>
+            <Text style={[styles.avatarText, { color: text_colors[colorIndex] }]}>{initials}</Text>
+          </View>
       </View>
 
-      {/* Dynamic Action Button */}
+      <View style={styles.infoColumn}>
+        <View style={styles.nameRow}>
+          <Text style={[styles.friendName, { color: theme.text }]} numberOfLines={1}>
+            {friend.first_name} {friend.last_name}
+          </Text>
+        </View>
+        
+
+        {hasCommonality && (
+          <View style={[styles.commonRow, { backgroundColor: isDark ? 'rgba(255, 140, 0, 0.15)' : '#FFF5E5' }]}>
+             <MapPin size={10} color={theme.primary} style={{ marginRight: 4 }} />
+             <Text style={[styles.commonText, { color: theme.primary }]}>
+                {isSameSource && isSameDest ? "Same Route" : isSameSource ? "Same Source" : "Same Destination"}
+             </Text>
+          </View>
+        )}
+      </View>
+
       <Pressable 
         style={[
           styles.actionBtn, 
-          isRequested ? styles.requestedBtn : styles.connectBtn
+          isRequested ? [styles.requestedBtn, { backgroundColor: isDark ? theme.surface : '#F3F3F3' }] : [styles.connectBtn, { backgroundColor: theme.primary }]
         ]} 
         onPress={handleConnectionAction}
         disabled={loading}
       >
         {loading ? (
-          <ActivityIndicator size="small" color={isRequested ? "#666" : "#fff"} />
+          <ActivityIndicator size="small" color={isRequested ? theme.textSecondary : "#FFF"} />
         ) : (
-          <Text style={[styles.btnText, isRequested ? styles.requestedText : styles.connectText]}>
-            {isRequested ? "Cancel" : "Connect"}
+          <Text style={[styles.btnText, isRequested ? [styles.requestedText, { color: theme.textSecondary }] : styles.connectText]}>
+            {isRequested ? "Sent" : "Connect"}
           </Text>
         )}
       </Pressable>
@@ -90,85 +104,49 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    padding: 16,
-    marginHorizontal: 16,
-    marginVertical: 6,
-    borderRadius: 16,
-    // Shadow for Android & iOS
-    elevation: 3,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
   },
-  infoContainer: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    flex: 1 
+  avatarContainer: {
+    marginRight: 16,
   },
-  avatarMini: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: '#1A1A1A',
-    alignItems: 'center',
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     justifyContent: 'center',
+    alignItems: 'center',
   },
-  avatarTextMini: { 
-    color: '#fff', 
-    fontWeight: 'bold', 
-    fontSize: 18 
-  },
-  nameContainer: { 
-    marginLeft: 14, 
-    flex: 1, 
-    paddingRight: 8 
-  },
+  avatarText: { fontSize: 20, fontWeight: '800' },
+  infoColumn: { flex: 1, justifyContent: 'center' },
+  nameRow: { marginBottom: 2 },
   friendName: { 
-    fontSize: 16, 
+    fontSize: 17, 
     fontWeight: '700', 
-    color: '#000' 
   },
-  friendSub: { 
-    fontSize: 12, 
-    color: '#888', 
-    marginTop: 2 
+  commonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    alignSelf: 'flex-start',
   },
-  
-  // Button Base
+  commonText: { 
+    fontSize: 10, 
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
   actionBtn: {
-    paddingHorizontal: 18,
+    paddingHorizontal: 16,
     paddingVertical: 10,
-    borderRadius: 25,
-    minWidth: 100,
+    borderRadius: 12,
+    minWidth: 85,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  
-  // State: Connect (Initial)
-  connectBtn: {
-    backgroundColor: '#FF8C00', // TrainMate Orange
-  },
-  connectText: {
-    color: '#fff',
-    fontWeight: '800',
-    fontSize: 13,
-  },
-
-  // State: Requested (Sent)
-  requestedBtn: {
-    backgroundColor: '#F0F0F0',
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-  },
-  requestedText: {
-    color: '#666',
-    fontWeight: '700',
-    fontSize: 13,
-  },
-  
-  btnText: {
-    letterSpacing: 0.5,
-  }
+  btnText: { fontSize: 13, fontWeight: '800' },
+  connectText: { color: '#FFF' },
 });

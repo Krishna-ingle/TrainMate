@@ -1,17 +1,25 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import { FriendService } from '../Services/FriendService';
 
 export const UserRecommendationCard = ({ user }: { user: any }) => {
   const [isRequested, setIsRequested] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const handleAction = () => {
+  const handleAction = async () => {
+    if (isRequested) return; // Prevent multiple requests for now or handle cancel
+    
     setLoading(true);
-    // Simulate API call for Send/Cancel request
-    setTimeout(() => {
-      setIsRequested(!isRequested);
+    try {
+      const response = await FriendService.sendRequest(user.user_id);
+      if (response.status === true || response.message === "success") {
+        setIsRequested(true);
+      }
+    } catch (error) {
+      console.error("Failed to send friend request:", error);
+    } finally {
       setLoading(false);
-    }, 800);
+    }
   };
 
   return (

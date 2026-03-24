@@ -7,9 +7,18 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   RefreshControl,
-  TextInput
+  TextInput,
+  SafeAreaView,
+  StatusBar,
+  Modal,
+  TouchableWithoutFeedback
 } from 'react-native';
 import ApiHelper from '../Services/ApiHelper';
+import { useTheme } from '../Context/ThemeContext';
+import { Search, User, MoreVertical } from 'lucide-react-native';
+import { useDispatch } from 'react-redux';
+import { fetchChatFriends } from '../Redux/slices/chatSlice';
+import { Alert } from 'react-native';
 
 interface Friend {
   user_id: number;
@@ -20,20 +29,19 @@ interface Friend {
 }
 
 export const FriendsScreen = () => {
+  const { theme, isDark } = useTheme();
   const [friends, setFriends] = useState<Friend[]>([]);
   const [filteredFriends, setFilteredFriends] = useState<Friend[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedFriend, setSelectedFriend] = useState<{ id: number; name: string } | null>(null);
+  const dispatch = useDispatch();
 
   const fetchFriends = async () => {
     try {
-      // Using POST as established with your other endpoints
-      console.log("Fetching friends...");
       const response = await ApiHelper.post('/get_all_friends');
-         console.log("Raw API Response:", response.data);
       if (response.data && response.data.status) {
-        // Filter out nulls from the API response
         const validFriends = (response.data.friends || []).filter((f: any) => f !== null);
         setFriends(validFriends);
         setFilteredFriends(validFriends);
@@ -50,7 +58,6 @@ export const FriendsScreen = () => {
     fetchFriends();
   }, []);
 
-  // Search logic (Instagram Style)
   const handleSearch = (text: string) => {
     setSearchQuery(text);
     if (text.trim() === '') {
@@ -68,46 +75,140 @@ export const FriendsScreen = () => {
     fetchFriends();
   };
 
+  const handleUnfriend = async (friendId: number, friendName: string) => {
+    try {
+      setLoading(true);
+      const res = await ApiHelper.post('/remove_friend', { friend_id: friendId });
+      if (res.data?.status || res.data?.message) {
+        setFriends(prev => prev.filter(f => f.user_id !== friendId));
+        setFilteredFriends(prev => prev.filter(f => f.user_id !== friendId));
+        dispatch(fetchChatFriends() as any);
+      }
+    } catch (e) {
+      console.error(e);
+      Alert.alert("Error", `Could not unfriend ${friendName}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleBlock = async (friendId: number, friendName: string) => {
+    try {
+      setLoading(true);
+      const res = await ApiHelper.post('/block_user', { friend_id: friendId });
+      if (res.data?.status || res.data?.message) {
+        setFriends(prev => prev.filter(f => f.user_id !== friendId));
+        setFilteredFriends(prev => prev.filter(f => f.user_id !== friendId));
+        dispatch(fetchChatFriends() as any);
+      }
+    } catch (e) {
+      console.error(e);
+      Alert.alert("Error", `Could not block ${friendName}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMenuPress = (friendId: number, friendName: string) => {
+    setSelectedFriend({ id: friendId, name: friendName });
+  };
+
   const renderFriendItem = ({ item }: { item: Friend }) => (
-    <TouchableOpacity style={styles.friendCard} activeOpacity={0.7}>
+    <TouchableOpacity style={[styles.friendCard, { borderBottomColor: theme.border }]} activeOpacity={0.7}>
       <View style={styles.leftSection}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{item.first_name?.[0] || 'U'}</Text>
+        <View style={[styles.avatar, { backgroundColor: isDark ? theme.primary : '#000' }]}>
+          <Text style={[styles.avatarText, { color: '#FFF' }]}>{item.first_name?.[0] || 'U'}</Text>
         </View>
         <View style={styles.infoContainer}>
-          <Text style={styles.nameText}>{item.first_name} {item.last_name}</Text>
-          <Text style={styles.emailText}>{item.email}</Text>
+          <Text style={[styles.nameText, { color: theme.text }]}>{item.first_name} {item.last_name}</Text>
+          <Text style={[styles.emailText, { color: theme.textSecondary }]}>{item.email}</Text>
         </View>
       </View>
       
-      <TouchableOpacity style={styles.actionButton}>
-        <Text style={styles.actionButtonText}>View</Text>
+      <TouchableOpacity 
+        style={styles.moreButton} 
+        onPress={() => handleMenuPress(item.user_id, item.first_name)}
+      >
+        <MoreVertical size={20} color={theme.textSecondary} />
       </TouchableOpacity>
     </TouchableOpacity>
   );
 
   return (
-    <View style={styles.container}>
-      {/* Header Section */}
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar barStyle={theme.statusBar} />
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Connections</Text>
-        <Text style={styles.headerSubtitle}>{friends.length} active friends</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Connections</Text>
+        <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]}>{friends.length} active friends</Text>
       </View>
 
-      {/* Search Bar (Instagram Style) */}
+      <Modal
+        transparent
+        visible={!!selectedFriend}
+        animationType="fade"
+        onRequestClose={() => setSelectedFriend(null)}
+      >
+        <TouchableWithoutFeedback onPress={() => setSelectedFriend(null)}>
+          <View style={styles.modalOverlay}>
+            <TouchableWithoutFeedback>
+              <View style={[styles.modalContent, { backgroundColor: theme.background, borderColor: theme.border }]}>
+                <Text style={[styles.modalTitle, { color: theme.text }]}>Manage Connection</Text>
+                <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>
+                  What would you like to do with {selectedFriend?.name}?
+                </Text>
+
+                <View style={styles.buttonContainer}>
+                  <TouchableOpacity 
+                    style={[styles.modalButton, { backgroundColor: '#FF6B6B' }]}
+                    onPress={() => {
+                      const friend = selectedFriend;
+                      setSelectedFriend(null);
+                      if (friend) handleUnfriend(friend.id, friend.name);
+                    }}
+                  >
+                    <Text style={[styles.modalButtonText, { color: '#FFFFFF' }]}>Unfriend</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity 
+                    style={[styles.modalButton, { backgroundColor: '#FF6B6B' }]}
+                    onPress={() => {
+                      const friend = selectedFriend;
+                      setSelectedFriend(null);
+                      if (friend) handleBlock(friend.id, friend.name);
+                    }}
+                  >
+                    <Text style={[styles.modalButtonText, { color: '#FFFFFF' }]}>Block</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity 
+                    style={[styles.modalButton, { backgroundColor: isDark ? theme.surface : '#F5F5F5' }]}
+                    onPress={() => setSelectedFriend(null)}
+                  >
+                    <Text style={[styles.modalButtonText, { color: theme.text }]}>Cancel</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
+
       <View style={styles.searchContainer}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search friends..."
-          placeholderTextColor="#999"
-          value={searchQuery}
-          onChangeText={handleSearch}
-        />
+        <View style={[styles.searchWrapper, { backgroundColor: theme.surface }]}>
+          <Search size={18} color={theme.textSecondary} style={{ marginLeft: 12 }} />
+          <TextInput
+            style={[styles.searchInput, { color: theme.text }]}
+            placeholder="Search friends..."
+            placeholderTextColor={theme.textSecondary}
+            value={searchQuery}
+            onChangeText={handleSearch}
+          />
+        </View>
       </View>
 
       {loading && !refreshing ? (
         <View style={styles.centerLoader}>
-          <ActivityIndicator size="large" color="#000" />
+          <ActivityIndicator size="large" color={theme.primary} />
         </View>
       ) : (
         <FlatList
@@ -116,35 +217,38 @@ export const FriendsScreen = () => {
           renderItem={renderFriendItem}
           contentContainerStyle={styles.listPadding}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#000" />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
           }
           ListEmptyComponent={
             <View style={styles.emptyBox}>
-              <Text style={styles.emptyText}>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
                 {searchQuery ? "No matching friends found" : "No connections yet"}
               </Text>
             </View>
           }
         />
       )}
-    </View>
+    </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
-  header: { paddingHorizontal: 20, paddingTop: 40, paddingBottom: 10 },
-  headerTitle: { fontSize: 28, fontWeight: '800', color: '#000' },
-  headerSubtitle: { fontSize: 14, color: '#888', marginTop: 2 },
+  container: { flex: 1 },
+  header: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 10 },
+  headerTitle: { fontSize: 28, fontWeight: '800' },
+  headerSubtitle: { fontSize: 14, marginTop: 2 },
   
   searchContainer: { paddingHorizontal: 20, marginVertical: 15 },
-  searchInput: {
-    backgroundColor: '#F3F3F3',
+  searchWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
     height: 45,
     borderRadius: 12,
-    paddingHorizontal: 15,
+  },
+  searchInput: {
+    flex: 1,
+    paddingHorizontal: 10,
     fontSize: 16,
-    color: '#000',
   },
 
   listPadding: { paddingHorizontal: 20, paddingBottom: 20 },
@@ -154,34 +258,74 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#F9F9F9',
   },
   leftSection: { flexDirection: 'row', alignItems: 'center', flex: 1 },
   avatar: {
     width: 55,
     height: 55,
     borderRadius: 27.5,
-    backgroundColor: '#000',
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 15,
   },
-  avatarText: { color: '#FFF', fontSize: 20, fontWeight: '700' },
+  avatarText: { fontSize: 20, fontWeight: '700' },
   infoContainer: { flex: 1 },
-  nameText: { fontSize: 17, fontWeight: '700', color: '#1A1A1A' },
-  emailText: { fontSize: 13, color: '#999', marginTop: 2 },
+  nameText: { fontSize: 17, fontWeight: '700' },
+  emailText: { fontSize: 13, marginTop: 2 },
 
-  actionButton: {
-    backgroundColor: '#FFF',
-    borderWidth: 1,
-    borderColor: '#E0E0E0',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+  moreButton: {
+    padding: 8,
     borderRadius: 8,
   },
-  actionButtonText: { color: '#000', fontSize: 14, fontWeight: 'bold' },
 
   centerLoader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   emptyBox: { alignItems: 'center', marginTop: 60 },
-  emptyText: { color: '#BBB', fontSize: 16 },
+  emptyText: { fontSize: 16 },
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    width: '100%',
+    maxWidth: 340,
+    borderRadius: 20,
+    padding: 24,
+    borderWidth: 1,
+    elevation: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.3,
+    shadowRadius: 10,
+    alignItems: 'center',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  modalSubtitle: {
+    fontSize: 15,
+    lineHeight: 22,
+    marginBottom: 24,
+    textAlign: 'center',
+  },
+  buttonContainer: {
+    width: '100%',
+    gap: 12, // Native React Native gap support for flex children
+  },
+  modalButton: {
+    width: '100%',
+    paddingVertical: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalButtonText: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });

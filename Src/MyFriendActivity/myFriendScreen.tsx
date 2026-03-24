@@ -8,24 +8,30 @@ import {
   SafeAreaView, 
   Pressable, 
   ActivityIndicator,
-  RefreshControl 
+  RefreshControl,
+  StatusBar
 } from 'react-native';
 import { FriendCard } from './friendCardView';
 import { UserProfileScreen } from '../UserProfileActivity/userProfileScreen';
-import { FriendService } from '../Services/FriendService'; // Path to your service file
+import { FriendService } from '../Services/FriendService';
+import { useSelector } from 'react-redux';
+import { RootState } from '../Redux/store';
+import { Users } from 'lucide-react-native';
+import { useTheme } from '../Context/ThemeContext';
 
 export const MyFriendsScreen = () => {
+  const { theme, isDark } = useTheme();
   const [friends, setFriends] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [selectedFriend, setSelectedFriend] = useState<any>(null);
+  
+  const currentUserTravel = useSelector((state: RootState) => state.travelInfo);
 
-  // Function to fetch data from API
   const fetchFriends = async () => {
     try {
       setLoading(true);
       const response = await FriendService.getRecommendations();
-      
       if (response.status && response.users_info) {
         setFriends(response.users_info);
       }
@@ -37,48 +43,55 @@ export const MyFriendsScreen = () => {
     }
   };
 
-  // Run on mount
   useEffect(() => {
     fetchFriends();
   }, []);
 
-  // Pull to refresh handler
   const onRefresh = () => {
     setRefreshing(true);
     fetchFriends();
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Recommended</Text>
-        <Text style={styles.subtitle}>Find your TrainMates</Text>
+    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]}>
+      <StatusBar barStyle={theme.statusBar} />
+      <View style={[styles.header, { backgroundColor: theme.background }]}>
+        <View style={styles.headerTop}>
+          <Text style={[styles.title, { color: theme.text }]}>Recommended</Text>
+        </View>
+        <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Discover travelers sharing your journey</Text>
       </View>
 
       {loading && !refreshing ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color="#FF8C00" />
-          <Text style={styles.loadingText}>Finding commuters near you...</Text>
+          <ActivityIndicator size="large" color={theme.primary} />
+          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Finding travelers...</Text>
         </View>
       ) : (
         <FlatList
           data={friends}
-          keyExtractor={(item) => item.user_id.toString()}
+          keyExtractor={(item) => item.user_id?.toString() || Math.random().toString()}
+          contentContainerStyle={styles.listPadding}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={theme.primary} />
           }
           ListEmptyComponent={
-            <View style={styles.center}>
-              <Text style={styles.emptyText}>No recommendations found yet.</Text>
+            <View style={styles.emptyContainer}>
+              <View style={[styles.emptyIconCircle, { backgroundColor: theme.surface }]}>
+                <Users size={40} color={theme.icon} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>No recommendations yet</Text>
+              <Text style={[styles.emptySub, { color: theme.textSecondary }]}>We'll suggest commuters once more people join this route.</Text>
             </View>
           }
           renderItem={({ item }) => (
             <FriendCard 
               friend={item} 
+              currentUserTravel={currentUserTravel}
               onPress={() => setSelectedFriend(item)}
-              onMessage={() => console.log("Open Chat")}
             />
           )}
+          showsVerticalScrollIndicator={false}
         />
       )}
 
@@ -86,39 +99,56 @@ export const MyFriendsScreen = () => {
       <Modal 
         visible={!!selectedFriend} 
         animationType="slide"
-        transparent={false}
+        presentationStyle="pageSheet"
         onRequestClose={() => setSelectedFriend(null)}
       >
-        <View style={{ flex: 1, backgroundColor: '#fff' }}>
-          {/* Custom Back Button */}
-          <Pressable style={styles.backBtn} onPress={() => setSelectedFriend(null)}>
-            <Text style={styles.backBtnText}>✕ Close</Text>
+        <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
+          <Pressable style={styles.closeBtn} onPress={() => setSelectedFriend(null)}>
+            <Text style={[styles.closeBtnText, { color: theme.text }]}>✕ Close</Text>
           </Pressable>
-          
           {selectedFriend && <UserProfileScreen friendData={selectedFriend} />}
-        </View>
+        </SafeAreaView>
       </Modal>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F8F9FB' },
-  header: { padding: 20, backgroundColor: '#fff', marginBottom: 10 },
-  title: { fontSize: 24, fontWeight: '800', color: '#000' },
-  subtitle: { fontSize: 14, color: '#666' },
-  center: { flex: 1, justifyContent: 'center', alignItems: 'center', marginTop: 50 },
-  loadingText: { marginTop: 10, color: '#666' },
-  emptyText: { color: '#999', fontSize: 16 },
-  backBtn: {
-    position: 'absolute',
-    top: 50,
-    right: 20,
-    zIndex: 999,
-    backgroundColor: 'rgba(0,0,0,0.7)',
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    borderRadius: 20,
+  container: { flex: 1 },
+  header: { 
+    paddingHorizontal: 24, 
+    paddingTop: 45, 
+    paddingBottom: 20,
   },
-  backBtnText: { color: '#fff', fontWeight: '700' }
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  title: { fontSize: 26, fontWeight: '900', letterSpacing: -1 },
+  subtitle: { fontSize: 15, fontWeight: '500', marginTop: 4 },
+  listPadding: { paddingHorizontal: 24, paddingBottom: 40 },
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  loadingText: { marginTop: 12, fontWeight: '500' },
+  emptyContainer: { 
+    alignItems: 'center', 
+    justifyContent: 'center',
+    marginTop: '40%',
+    paddingHorizontal: 40,
+  },
+  emptyIconCircle: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  emptyTitle: { fontSize: 20, fontWeight: '800', marginBottom: 10 },
+  emptySub: { fontSize: 15, textAlign: 'center', lineHeight: 22 },
+  closeBtn: {
+    padding: 20,
+    alignSelf: 'flex-start',
+  },
+  closeBtnText: { fontSize: 17, fontWeight: '700' }
 });

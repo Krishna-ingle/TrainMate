@@ -1,4 +1,5 @@
 import ApiHelper from './ApiHelper';
+import NotificationService from './NotificationService';
 
 export const FriendService = {
   // Get recommended users
@@ -25,6 +26,12 @@ export const FriendService = {
       receiver_id: receiverId
     });
     console.log("Send Request Response:", response.data);
+    
+    // Trigger real-time notification
+    if (response.data?.status === true || response.data?.message === "success") {
+       NotificationService.sendFriendRequest(receiverId);
+    }
+    
     return response.data;
   },
 

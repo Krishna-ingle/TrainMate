@@ -12,13 +12,16 @@ import {
     ScrollView,
     Platform,
     StatusBar,
+    ActivityIndicator,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import InputText from "../UIComponent/inputText";
 import colors from "../Assets/colors"; 
 import { RegistrationApi } from "./registrationApi";
+import { useTheme } from "../Context/ThemeContext";
 
 export const RegistrationScreen = () => {
+    const { theme, isDark } = useTheme();
     const navigation = useNavigation() as any;
     const scrollRef = useRef<ScrollView>(null);
 
@@ -30,6 +33,7 @@ export const RegistrationScreen = () => {
     const [gender, setGender] = useState('male'); 
     const [password, setPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
 
     const handleRegister = async () => {
         // Validation Logic
@@ -37,11 +41,11 @@ export const RegistrationScreen = () => {
             Alert.alert('Error', 'Please enter your full name');
             return;
         }
-        if (!email.includes('@')) {
+        if (!email.trim() || !email.includes('@')) {
             Alert.alert('Error', 'Please enter a valid email');
             return;
         }
-        if (mobNo.length < 10) {
+        if (mobNo.trim().length < 10) {
             Alert.alert('Error', 'Enter a valid 10-digit mobile number');
             return;
         }
@@ -54,21 +58,28 @@ export const RegistrationScreen = () => {
             return;
         }
 
-        const regData = {
-            first_name: firstName,
-            last_name: lastName,
-            email: email,
-            mob_no: mobNo,
-            gender: gender,
-            password: password
-        };
+        setIsLoading(true);
+        try {
+            const regData = {
+                first_name: firstName.trim(),
+                last_name: lastName.trim(),
+                email: email.trim(),
+                mob_no: mobNo.trim(),
+                gender: gender,
+                password: password
+            };
 
-        await RegistrationApi(regData, navigation);
+            await RegistrationApi(regData, navigation);
+        } catch (error) {
+            console.error("Registration UI Error:", error);
+        } finally {
+            setIsLoading(false);
+        }
     };
 
     return (
-        <SafeAreaView style={styles.safeArea}>
-            <StatusBar barStyle="dark-content" />
+        <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
+            <StatusBar barStyle={theme.statusBar} />
             <KeyboardAvoidingView 
                 behavior={Platform.OS === "ios" ? "padding" : "height"} 
                 style={{ flex: 1 }}
@@ -79,11 +90,11 @@ export const RegistrationScreen = () => {
                         contentContainerStyle={styles.scrollContainer}
                         showsVerticalScrollIndicator={false}
                     >
-                        {/* Header Section: Uber Style Left-Aligned */}
+                        {/* Header Section */}
                         <View style={styles.header}>
-                            <Text style={styles.title}>Create account</Text>
-                            <View style={styles.brandUnderline} />
-                            <Text style={styles.subtitle}>Enter your details to get started with TrainMate</Text>
+                            <Text style={[styles.title, { color: theme.text }]}>Create account</Text>
+                            <View style={[styles.brandUnderline, { backgroundColor: theme.primary }]} />
+                            <Text style={[styles.subtitle, { color: theme.textSecondary }]}>Enter your details to get started with TrainMate</Text>
                         </View>
 
                         {/* Form Section */}
@@ -111,6 +122,7 @@ export const RegistrationScreen = () => {
                                 value={email}
                                 keyboardType="email-address"
                                 onChangeText={setEmail}
+                                autoCapitalize="none"
                             />
                             
                             <InputText
@@ -118,25 +130,26 @@ export const RegistrationScreen = () => {
                                 value={mobNo}
                                 keyboardType="phone-pad"
                                 onChangeText={setMobNo}
+                                maxLength={10}
                             />
 
-                            {/* Gender Toggle: Segmented Slider Style */}
+                            {/* Gender Toggle */}
                             <View style={styles.genderWrapper}>
-                                <Text style={styles.label}>Gender</Text>
-                                <View style={styles.segmentedControl}>
+                                <Text style={[styles.label, { color: theme.textSecondary }]}>Gender</Text>
+                                <View style={[styles.segmentedControl, { backgroundColor: isDark ? theme.surface : '#F1F1F1' }]}>
                                     <TouchableOpacity
                                         activeOpacity={0.9}
-                                        style={[styles.segmentItem, gender === 'male' && styles.segmentActive]}
+                                        style={[styles.segmentItem, gender === 'male' && [styles.segmentActive, { backgroundColor: isDark ? theme.primary : '#FFFFFF' }]]}
                                         onPress={() => setGender('male')}
                                     >
-                                        <Text style={[styles.segmentText, gender === 'male' && styles.segmentTextActive]}>Male</Text>
+                                        <Text style={[styles.segmentText, { color: gender === 'male' ? (isDark ? '#FFF' : '#000') : theme.textSecondary }]}>Male</Text>
                                     </TouchableOpacity>
                                     <TouchableOpacity
                                         activeOpacity={0.9}
-                                        style={[styles.segmentItem, gender === 'female' && styles.segmentActive]}
+                                        style={[styles.segmentItem, gender === 'female' && [styles.segmentActive, { backgroundColor: isDark ? theme.primary : '#FFFFFF' }]]}
                                         onPress={() => setGender('female')}
                                     >
-                                        <Text style={[styles.segmentText, gender === 'female' && styles.segmentTextActive]}>Female</Text>
+                                        <Text style={[styles.segmentText, { color: gender === 'female' ? (isDark ? '#FFF' : '#000') : theme.textSecondary }]}>Female</Text>
                                     </TouchableOpacity>
                                 </View>
                             </View>
@@ -146,6 +159,7 @@ export const RegistrationScreen = () => {
                                 value={password}
                                 secureTextEntry={true}
                                 onChangeText={setPassword}
+                                autoCapitalize="none"
                             />
                             
                             <InputText
@@ -153,25 +167,31 @@ export const RegistrationScreen = () => {
                                 value={confirmPassword}
                                 secureTextEntry={true}
                                 onChangeText={setConfirmPassword}
+                                autoCapitalize="none"
                             />
                         </View>
 
-                        {/* Footer Buttons: Premium Black with Orange Highlight */}
+                        {/* Footer Buttons */}
                         <View style={styles.footer}>
                             <TouchableOpacity 
-                                style={styles.registerBtn} 
+                                style={[styles.registerBtn, { backgroundColor: isDark ? theme.primary : '#000' }]} 
                                 onPress={handleRegister}
                                 activeOpacity={0.8}
+                                disabled={isLoading}
                             >
-                                <Text style={styles.registerBtnText}>Registration</Text>
+                                {isLoading ? (
+                                    <ActivityIndicator color="#FFFFFF" />
+                                ) : (
+                                    <Text style={styles.registerBtnText}>Register</Text>
+                                )}
                             </TouchableOpacity>
 
                             <TouchableOpacity 
                                 onPress={() => navigation.navigate("LoginScreen")}
                                 style={styles.loginLink}
                             >
-                                <Text style={styles.loginText}>
-                                    Already have an account? <Text style={styles.loginTextBold}>Log in</Text>
+                                <Text style={[styles.loginText, { color: theme.textSecondary }]}>
+                                    Already have an account? <Text style={[styles.loginTextBold, { color: theme.primary }]}>Log in</Text>
                                 </Text>
                             </TouchableOpacity>
                         </View>
@@ -185,7 +205,6 @@ export const RegistrationScreen = () => {
 const styles = StyleSheet.create({
     safeArea: {
         flex: 1,
-        backgroundColor: '#FFFFFF',
     },
     scrollContainer: {
         paddingHorizontal: 24,
@@ -198,24 +217,21 @@ const styles = StyleSheet.create({
     title: {
         fontSize: 32,
         fontWeight: '700',
-        color: '#000000',
         letterSpacing: -1,
     },
     brandUnderline: {
         width: 45,
         height: 5,
-        backgroundColor: '#FF8C00', // Premium Orange accent
         marginTop: 8,
         borderRadius: 2,
     },
     subtitle: {
         fontSize: 16,
-        color: '#545454',
         marginTop: 15,
         lineHeight: 22,
     },
     form: {
-        gap: 12,
+        gap: 0, // Gaps managed by InputText margin
     },
     row: {
         flexDirection: 'row',
@@ -223,12 +239,11 @@ const styles = StyleSheet.create({
     },
     genderWrapper: {
         marginTop: 10,
-        marginBottom: 5,
+        marginBottom: 20,
     },
     label: {
         fontSize: 12,
         fontWeight: '700',
-        color: '#A0A0A0',
         textTransform: 'uppercase',
         letterSpacing: 1.2,
         marginBottom: 10,
@@ -236,7 +251,6 @@ const styles = StyleSheet.create({
     },
     segmentedControl: {
         flexDirection: 'row',
-        backgroundColor: '#F1F1F1',
         padding: 4,
         borderRadius: 14,
         height: 54,
@@ -248,7 +262,6 @@ const styles = StyleSheet.create({
         borderRadius: 11,
     },
     segmentActive: {
-        backgroundColor: '#FFFFFF',
         shadowColor: "#000",
         shadowOffset: { width: 0, height: 3 },
         shadowOpacity: 0.1,
@@ -258,20 +271,20 @@ const styles = StyleSheet.create({
     segmentText: {
         fontSize: 15,
         fontWeight: '600',
-        color: '#545454',
-    },
-    segmentTextActive: {
-        color: '#000000',
     },
     footer: {
-        marginTop: 40,
+        marginTop: 20,
     },
     registerBtn: {
-        backgroundColor: '#000000',
         paddingVertical: 14,
-        borderRadius: 8,
+        borderRadius: 12,
         alignItems: 'center',
         justifyContent: 'center',
+        height: 56,
+        elevation: 3,
+        shadowOpacity: 0.2,
+        shadowRadius: 5,
+        shadowOffset: { width: 0, height: 3 },
     },
     registerBtnText: {
         color: '#FFFFFF',
@@ -284,11 +297,9 @@ const styles = StyleSheet.create({
         padding: 10,
     },
     loginText: {
-        color: '#545454',
         fontSize: 15,
     },
     loginTextBold: {
-        color: '#FF8C00', // Orange used to highlight the action
         fontWeight: '700',
     },
 });

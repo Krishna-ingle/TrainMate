@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { Alert } from 'react-native';
+import { Alert, DeviceEventEmitter } from 'react-native';
 import { TokenStorage } from './TokenService';
 
 const BASE_URL = 'https://trainmate-9y7c.onrender.com';
@@ -34,22 +34,37 @@ ApiHelper.interceptors.response.use(
         const refreshToken = await TokenStorage.getRefreshToken();
         if (!refreshToken) throw new Error("No Refresh Token");
 
-        // Format refresh as form-data
-        const refreshParams = `refresh_token=${encodeURIComponent(refreshToken)}`;
+        const deviceId = await TokenStorage.getDeviceId() || "android_device_id";
+        console.log("🔄 [REFRESH] Using Device ID:", deviceId);
 
-        const res = await axios.post(`${BASE_URL}/refresh`, refreshParams, {
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded' }
+        // Format refresh as JSON per backend schema
+        const refreshParams = {
+          refresh_token: refreshToken,
+          device_id: deviceId
+        };
+
+        console.log("🔄 Attempting token refresh...");
+        const res = await axios.post(`${BASE_URL}/token/refresh`, refreshParams, {
+          headers: { 'Content-Type': 'application/json' }
         });
 
         if (res.data.status === true) {
           const newAccess = res.data.access_token;
-          await TokenStorage.updateAccessToken(newAccess);
+          const newRefresh = res.data.refresh_token; // Check if backend rotates refresh tokens
+
+          await TokenStorage.updateTokens(newAccess, newRefresh);
+
+          console.log("✅ Token refreshed successfully");
           originalRequest.headers.Authorization = `Bearer ${newAccess}`;
           return axios(originalRequest);
+        } else {
+          console.warn("❌ Refresh failed:", res.data.comments);
+          throw new Error(res.data.comments || "Refresh Failed");
         }
-      } catch (refreshErr) {
+      } catch (refreshErr: any) {
+        console.error("🚨 Refresh Error:", refreshErr.message);
         await TokenStorage.clearTokens();
-        // Only show alert if it wasn't a manual logout
+        DeviceEventEmitter.emit('auth_error');
         return Promise.reject(refreshErr);
       }
     }

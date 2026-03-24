@@ -10,13 +10,14 @@ import { ArrowRightLeft } from 'lucide-react-native';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch, RootState } from '../Redux/store';
 import { swapTravelInfo } from '../Redux/slices/travelInfoSlice';
+import { useTheme } from '../Context/ThemeContext';
 
 export default function SourceDestinationCardView({ onSwapped }: { onSwapped?: () => void }) {
+  const { theme, isDark } = useTheme();
   const dispatch = useDispatch<AppDispatch>();
   const travelInfo = useSelector((state: RootState) => state.travelInfo);
   const progress = useSharedValue(0);
 
-  // 1. Separate JS function to handle data updates
   const handleDataSwap = () => {
     dispatch(swapTravelInfo());
     if (onSwapped) {
@@ -25,13 +26,9 @@ export default function SourceDestinationCardView({ onSwapped }: { onSwapped?: (
   };
 
   const onPressSwap = () => {
-    // 2. Start animation on the UI thread
     progress.value = withTiming(1, { duration: 250 }, (finished) => {
       if (finished) {
-        // 3. SECURE BRIDGE: Call the JS function from the UI thread
         runOnJS(handleDataSwap)();
-
-        // 4. Return names to visible state
         progress.value = withTiming(0, { duration: 250 });
       }
     });
@@ -48,19 +45,21 @@ export default function SourceDestinationCardView({ onSwapped }: { onSwapped?: (
   }));
 
   return (
-    <Pressable onPress={onPressSwap} style={styles.cardContainer}>
+    <Pressable onPress={onPressSwap} style={[
+      styles.cardContainer, 
+      { backgroundColor: isDark ? 'rgba(20, 20, 20, 0.9)' : theme.surface, borderColor: theme.border, borderWidth: isDark ? 1 : 0 }
+    ]}>
       <View style={styles.cardRow}>
-        {/* Using flex: 1 to ensure text has room to display */}
         <Animated.View style={[styles.stationBox, leftStyle]}>
-          <Text style={styles.stationText} numberOfLines={1}>
+          <Text style={[styles.stationText, { color: theme.text }]} numberOfLines={1}>
             {travelInfo.soureceStation || 'Select Source'}
           </Text>
         </Animated.View>
 
-        <ArrowRightLeft size={22} color="#E06E21" />
+        <ArrowRightLeft size={22} color={theme.primary} />
 
         <Animated.View style={[styles.stationBox, { alignItems: 'flex-end' }, rightStyle]}>
-          <Text style={styles.stationText} numberOfLines={1}>
+          <Text style={[styles.stationText, { color: theme.text }]} numberOfLines={1}>
             {travelInfo.destinationStation || 'Select Destination'}
           </Text>
         </Animated.View>
@@ -71,18 +70,16 @@ export default function SourceDestinationCardView({ onSwapped }: { onSwapped?: (
 
 const styles = StyleSheet.create({
   cardContainer: {
-    backgroundColor: '#fff',
-    width: '90%',
+    width: '100%',
     alignSelf: 'center',
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 15,
-    // Soft Uber-style shadow
+    borderRadius: 16,
+    paddingVertical: 18,
+    paddingHorizontal: 20,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 6,
+    shadowRadius: 15,
+    elevation: 10,
   },
   cardRow: {
     flexDirection: 'row',
@@ -90,11 +87,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   stationBox: { 
-    flex: 1, // Fixes the "text not showing" issue
+    flex: 1,
   },
   stationText: { 
-    fontSize: 16, 
-    fontWeight: '700', 
-    color: '#333' 
+    fontSize: 17, 
+    fontWeight: '800', 
+    letterSpacing: -0.5,
   },
 });

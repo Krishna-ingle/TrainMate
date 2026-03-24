@@ -9,15 +9,14 @@ export interface TravelDataPayload {
   office_name: string;
   start_time: string;
   end_time: string;
-  src_name: string; 
+  source_name: string; // Standardized to source_name
   dest_name: string;
 }
 
 export const saveTravelDataApi = async (payload: TravelDataPayload) => {
   try {
-
     const response = await ApiHelper.post('/save_travel_data', payload);
-    console.log("SENT TO SERVER:", payload); // Check if source_name is actually there
+    console.log("SENT TO SERVER:", payload);
     console.log("RECEIVED FROM SERVER:", response.data);
     return response.data;
   } catch (error: any) {
