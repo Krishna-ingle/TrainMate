@@ -84,3 +84,5 @@ full_log.txt
 !.yarn/versions
 
 # IDE - VSCode
+.vscode/
+.android\app\google-services.json
